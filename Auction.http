@@ -1,0 +1,28 @@
+@host = http://localhost:5000
+@token = {{login.response.body.$.accessToken}}
+
+### Создать лот
+# @name createLot
+POST {{host}}/api/lots
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "Retro console Sega",
+  "startPrice": 1000,
+  "durationSeconds": 300
+}
+
+### Получить лот
+@lotId = {{createLot.response.body.$.id}}
+GET {{host}}/api/lots/{{lotId}}
+Accept: application/json
+
+### Поставить ставку
+POST {{host}}/api/lots/{{lotId}}/bid
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 1500
+}

@@ -1,0 +1,21 @@
+﻿namespace Auction.Domain.Models;
+
+public enum LotStatus 
+{ 
+    Active, 
+    Finished,
+}
+
+public class Lot
+{
+    public Guid Id { get; init; }
+    public string Title { get; init; } = default!;
+    public decimal StartPrice { get; init; }
+    public decimal CurrentPrice { get; set; }
+    public Guid? LeaderUserId { get; set; }
+    public DateTimeOffset EndsAt { get; init; }
+    public LotStatus Status { get; set; } = LotStatus.Active;
+
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset LastUpdated { get; set; } = DateTimeOffset.UtcNow;
+}
