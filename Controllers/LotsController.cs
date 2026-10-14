@@ -74,8 +74,9 @@ public sealed class LotsController(
     public async Task<ActionResult<BidResponseDto>> PlaceBid(
         Guid id, [FromBody] PlaceBidRequestDto request, CancellationToken ct)
     {
-        if (request.Amount <= 0)
-            return BadRequest("Amount должен быть > 0");
+        var lot = await lots.GetByIdAsync(id, ct);
+        if (lot is null)
+            return NotFound();
 
         var now = clock.UtcNow;
 

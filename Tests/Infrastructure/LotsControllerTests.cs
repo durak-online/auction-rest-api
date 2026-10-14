@@ -39,7 +39,7 @@ public sealed class LotsControllerTests
         config.AssertConfigurationIsValid();
         mapper = config.CreateMapper();
 
-        lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock);
+        lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock, NullLogger<LotsController>.Instance);
     }
 
     [Test]
@@ -125,6 +125,10 @@ public sealed class LotsControllerTests
     {
         var lotId = Guid.NewGuid();
 
+        lotRepo
+            .Setup(x => x.GetByIdAsync(lotId, Ct))
+            .ReturnsAsync(LotBuilder.Active(id: lotId));
+
         bidRepo
             .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
             .Returns(Task.CompletedTask);
@@ -146,6 +150,10 @@ public sealed class LotsControllerTests
     {
         var lotId = Guid.NewGuid();
 
+        lotRepo
+            .Setup(x => x.GetByIdAsync(lotId, Ct))
+            .ReturnsAsync(LotBuilder.Active(id: lotId));
+
         bidRepo.Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct)).Returns(Task.CompletedTask);
         lotRepo
             .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1200m, Ct))
@@ -163,6 +171,10 @@ public sealed class LotsControllerTests
     {
         var lotId = Guid.NewGuid();
         Bid? captured = null;
+
+        lotRepo
+            .Setup(x => x.GetByIdAsync(lotId, Ct))
+            .ReturnsAsync(LotBuilder.Active(id: lotId));
 
         bidRepo
             .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
@@ -191,6 +203,10 @@ public sealed class LotsControllerTests
         var persistedBidId = Guid.Empty;
         var attemptedBidId = Guid.Empty;
 
+        lotRepo
+            .Setup(x => x.GetByIdAsync(lotId, Ct))
+            .ReturnsAsync(LotBuilder.Active(id: lotId));
+
         bidRepo
             .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
             .Callback<Bid, CancellationToken>((b, _) => persistedBidId = b.Id)
@@ -206,6 +222,37 @@ public sealed class LotsControllerTests
 
         persistedBidId.Should().NotBe(Guid.Empty);
         attemptedBidId.Should().Be(persistedBidId);
+    }
+
+    [Test]
+    public async Task PlaceBid_NotExisting_ReturnsNotFound()
+    {
+        var lotId = Guid.NewGuid();
+
+        // Лот не существует
+        lotRepo
+            .Setup(x => x.GetByIdAsync(lotId, Ct))
+            .ReturnsAsync((Lot?)null);
+
+        var action = await lotsController.PlaceBid(
+            lotId,
+            new PlaceBidRequestDto { Amount = 1500m },
+            Ct);
+
+        action.Result.Should().BeOfType<NotFoundResult>();
+
+        bidRepo.Verify(
+            x => x.CreateAsync(It.IsAny<Bid>(), Ct),
+            Times.Never);
+
+        lotRepo.Verify(
+            x => x.TryPlaceBidAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<Guid>(),
+                It.IsAny<Guid>(),
+                It.IsAny<decimal>(),
+                Ct),
+            Times.Never);
     }
 
     [Test]

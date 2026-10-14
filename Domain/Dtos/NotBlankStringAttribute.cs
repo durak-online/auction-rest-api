@@ -8,9 +8,14 @@ namespace Auction.Domain.Dtos;
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class NotBlankStringAttribute : ValidationAttribute
 {
-    public NotBlankStringAttribute(string? errorMessage = null)
+    public NotBlankStringAttribute(string errorMessage) 
     {
         ErrorMessage = errorMessage;
+    }
+
+    public NotBlankStringAttribute()
+    : base("Значение не может быть пустым или состоять только из пробелов")
+    {
     }
 
     public override bool IsValid(object? value)

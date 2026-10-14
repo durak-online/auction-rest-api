@@ -20,4 +20,8 @@
 	<EmbeddedResource Remove="Tests/**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="TestResults\" />
+  </ItemGroup>
+
 </Project>
