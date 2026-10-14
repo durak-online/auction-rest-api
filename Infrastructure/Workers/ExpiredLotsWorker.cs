@@ -6,10 +6,12 @@ namespace Auction.Infrastructure.Workers;
 
 public sealed class ExpiredLotsWorker(
     IServiceScopeFactory scopeFactory,
-    IOptions<ExpiredLotsWorkerOptions> options) : BackgroundService
+    IOptions<ExpiredLotsWorkerOptions> options,
+    ILogger<ExpiredLotsWorker> logger) : BackgroundService
 {
     private readonly IServiceScopeFactory scopeFactory = scopeFactory;
     private readonly IOptions<ExpiredLotsWorkerOptions> options = options;
+    private readonly ILogger<ExpiredLotsWorker> logger = logger;
     private readonly string ownerId = Environment.GetEnvironmentVariable("HOSTNAME")
                    ?? $"worker-{Guid.NewGuid():N}";
 
@@ -19,18 +21,33 @@ public sealed class ExpiredLotsWorker(
         var leaseTtl = TimeSpan.FromSeconds(options.Value.LeaseTtlSeconds);
         var batchSize = options.Value.ExpiredLotsBatchSize;
 
+        logger.LogInformation(
+            "ExpiredLotsWorker started. Owner={Owner}, ScanInterval={Scan}, LeaseTtl={Ttl}",
+            ownerId, scanInterval, leaseTtl);
+
         using var timer = new PeriodicTimer(scanInterval);
 
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        try
         {
-            try
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await ProcessBatchAsync(batchSize, leaseTtl, stoppingToken);
+                try
+                {
+                    await ProcessBatchAsync(batchSize, leaseTtl, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Failed to process expired lots");
+                }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            logger.LogInformation("ExpiredLotsWorker stopping");
         }
     }
 
@@ -55,19 +72,33 @@ public sealed class ExpiredLotsWorker(
 
             if (!acquired)
             {
+                logger.LogDebug(
+                    "Lot {LotId} is leased by another worker, skipping", candidate.Id);
                 continue;
             }
 
             try
             {
-                await lots.MarkFinishedAsync(
+                var finished = await lots.MarkFinishedAsync(
                     candidate.Id,
                     candidate.LeaderUserId,
                     candidate.CurrentPrice,
                     ownerId,
                     ct);
 
+                if (!finished)
+                {
+                    logger.LogWarning(
+                        "Lot {LotId} could not be finished: lease lost or taken by another worker",
+                        candidate.Id);
+                    continue;
+                }
+
                 // TODO: опубликовать LotFinished в RabbitMQ
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to finish lot {LotId}", candidate.Id);
             }
             finally
             {

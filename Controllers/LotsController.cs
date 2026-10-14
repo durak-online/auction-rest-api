@@ -8,12 +8,18 @@ namespace Auction.Controllers;
 
 [ApiController]
 [Route("api/lots")]
-public sealed class LotsController(IMapper mapper, ILotRepository lots, IBidRepository bids, IClock clock) : ControllerBase
+public sealed class LotsController(
+    IMapper mapper, 
+    ILotRepository lots, 
+    IBidRepository bids, 
+    IClock clock,
+    ILogger<LotsController> logger) : ControllerBase
 {
     private readonly IMapper mapper = mapper;
     private readonly ILotRepository lots = lots;
     private readonly IBidRepository bids = bids;
     private readonly IClock clock = clock;
+    private readonly ILogger<LotsController> logger = logger;
 
     [HttpPost]
     public async Task<ActionResult<LotResponseDto>> Create(
@@ -34,13 +40,18 @@ public sealed class LotsController(IMapper mapper, ILotRepository lots, IBidRepo
         try
         {
             await lots.CreateAsync(lot, ct);
+            logger.LogInformation(
+                "Lot created. LotId={LotId}, Title={Title}, StartPrice={StartPrice}, EndsAt={EndsAt}",
+                lot.Id, lot.Title, lot.StartPrice, lot.EndsAt);
+
             var response = mapper.Map<LotResponseDto>(lot);
 
             return CreatedAtAction(
                 nameof(GetById),
                 new { id = lot.Id },
                 response);
-        } catch (InvalidOperationException)
+        } 
+        catch (InvalidOperationException)
         {
             return BadRequest($"Lot {lot.Id} already exists");
         }
@@ -85,6 +96,19 @@ public sealed class LotsController(IMapper mapper, ILotRepository lots, IBidRepo
         var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
 
         bid.Status = result.Accepted ? BidStatus.Accepted : BidStatus.Rejected;
+
+        if (result.Accepted)
+        {
+            logger.LogInformation(
+                "Bid accepted. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, NewPrice={NewPrice}",
+                id, bid.Id, userId, request.Amount, result.CurrentPrice);
+        }
+        else
+        {
+            logger.LogWarning(
+                "Bid rejected. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, CurrentPrice={CurrentPrice}",
+                id, bid.Id, userId, request.Amount, result.CurrentPrice);
+        }
 
         return Ok(mapper.Map<BidResponseDto>(bid));
     }

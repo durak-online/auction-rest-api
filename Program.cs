@@ -4,8 +4,16 @@ using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Workers;
 using Auction.Mapping;
 using Scalar.AspNetCore;
+using Serilog;
+using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((ctx, cfg) => cfg
+    .ReadFrom.Configuration(ctx.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(outputTemplate:
+    "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -54,6 +62,23 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
 builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 var app = builder.Build();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = (httpContext, elapsed, ex) =>
+    {
+        if (ex != null || httpContext.Response.StatusCode >= 500)
+            return LogEventLevel.Error;
+
+        if (httpContext.Response.StatusCode >= 400)
+            return LogEventLevel.Warning;
+
+        if (elapsed > 500)
+            return LogEventLevel.Information;
+
+        return LogEventLevel.Verbose;
+    };
+});
 
 if (app.Environment.IsDevelopment())
 {
