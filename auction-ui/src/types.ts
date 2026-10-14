@@ -1,0 +1,40 @@
+export const LotStatus = {
+    Active: 0,
+    Finished: 1,
+    Cancelled: 2,
+} as const;
+
+export type LotStatus = (typeof LotStatus)[keyof typeof LotStatus];
+
+export const BidStatus = {
+    Pending: 0,
+    Accepted: 1,
+    Rejected: 2,
+} as const;
+
+export type BidStatus = (typeof BidStatus)[keyof typeof BidStatus];
+
+export interface CreateLotDto {
+    title: string;
+    startPrice: number;
+    durationSeconds: number;
+}
+
+export interface LotResponseDto {
+    id: string;
+    title: string;
+    currentPrice: number;
+    leaderUserId: string | null;
+    endsAt: string;      // ISO 8601
+    status: LotStatus;
+}
+
+export interface PlaceBidRequestDto {
+    amount: number;
+}
+
+export interface BidResponseDto {
+    bidId: string;
+    lotId: string;
+    status: BidStatus;
+}

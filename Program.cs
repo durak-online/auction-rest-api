@@ -1,3 +1,4 @@
+using Auction;
 using Auction.Domain.Abstractions;
 using Auction.Infrastructure;
 using Auction.Mapping;
@@ -19,6 +20,31 @@ builder.Services.AddAutoMapper(cfg =>
     cfg.AddMaps(typeof(LotProfile).Assembly);
     cfg.AddMaps(typeof(BidProfile).Assembly);
 });
+
+builder.Services
+    .AddOptions<CorsOptions>()
+    .Bind(builder.Configuration.GetSection(CorsOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
+{
+    var opts = builder.Configuration
+        .GetSection(CorsOptions.SectionName)
+        .Get<CorsOptions>() ?? new CorsOptions();
+
+    if (opts.AllowedOrigins.Length == 0)
+    {
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        return;
+    }
+
+    policy
+        .WithOrigins(opts.AllowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();   // нужен для SignalR с JWT
+}));
 
 var app = builder.Build();
 
