@@ -33,7 +33,9 @@ public sealed class ExpiredLotsWorker(
             {
                 try
                 {
-                    await ProcessBatchAsync(batchSize, leaseTtl, stoppingToken);
+                    using var scope = scopeFactory.CreateScope();
+                    var processor = scope.ServiceProvider.GetRequiredService<ExpiredLotsProcessor>();
+                    await processor.ProcessBatchAsync(ownerId, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

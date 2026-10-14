@@ -1,0 +1,224 @@
+﻿using Auction.Domain.Models;
+using Auction.Infrastructure;
+using Auction.Infrastructure.Options;
+using Auction.Infrastructure.Workers;
+using Auction.Tests.Fixtures;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NUnit.Framework;
+
+namespace Auction.Tests.Infrastructure;
+
+[TestFixture]
+public sealed class ExpiredLotsProcessorTests
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private const string Owner = "worker-A";
+    private const string OtherOwner = "worker-B";
+
+    private InMemoryLotRepository lotRepo = null!;
+    private FakeClock clock = null!;
+    private ExpiredLotsProcessor sut = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        clock = new FakeClock();
+        lotRepo = new InMemoryLotRepository(clock);
+
+        var options = Options.Create(new ExpiredLotsWorkerOptions
+        {
+            ExpiredLotsBatchSize = 100,
+            LeaseTtlSeconds = 10,
+            ExpiredLotsScanIntervalSeconds = 5,
+        });
+
+        sut = new ExpiredLotsProcessor(
+            lotRepo,
+            options,
+            NullLogger<ExpiredLotsProcessor>.Instance);
+    }
+
+    [Test]
+    public async Task ProcessBatch_NoExpiredLots_ReturnsZero()
+    {
+        var active = LotBuilder.Active(endsAt: clock.UtcNow.AddMinutes(5));
+        await lotRepo.CreateAsync(active, Ct);
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(0);
+    }
+
+    [Test]
+    public async Task ProcessBatch_NoLotsAtAll_ReturnsZero()
+    {
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(0);
+    }
+
+    [Test]
+    public async Task ProcessBatch_ExpiredLotWithBid_FinishesAndSetsWinner()
+    {
+        var bidderId = Guid.NewGuid();
+        var lot = LotBuilder.Active(
+            startPrice: 1000m,
+            currentPrice: 1500m,
+            leaderUserId: bidderId,
+            endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(1);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Finished);
+        updated.LeaderUserId.Should().Be(bidderId);
+        updated.CurrentPrice.Should().Be(1500m);
+        updated.LeaseOwner.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ProcessBatch_ExpiredLotWithoutBids_FinishesWithNullWinner()
+    {
+        var lot = LotBuilder.Active(
+            startPrice: 1000m,
+            endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(1);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Finished);
+        updated.LeaderUserId.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ProcessBatch_MultipleExpiredLots_FinishesAll()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            await lotRepo.CreateAsync(
+                LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)), Ct);
+        }
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(5);
+    }
+
+    [Test]
+    public async Task ProcessBatch_NotYetExpired_Skips()
+    {
+        var active = LotBuilder.Active(endsAt: clock.UtcNow.AddMinutes(5));
+        await lotRepo.CreateAsync(active, Ct);
+
+        await sut.ProcessBatchAsync(Owner, Ct);
+
+        var updated = await lotRepo.GetByIdAsync(active.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Active);
+    }
+
+    [Test]
+    public async Task ProcessBatch_AlreadyFinished_Skips()
+    {
+        var finished = LotBuilder.Finished(Guid.NewGuid());
+        await lotRepo.CreateAsync(finished, Ct);
+
+        var result = await sut.ProcessBatchAsync(Owner, Ct);
+
+        result.Should().Be(0);
+    }
+
+    [Test]
+    public async Task ProcessBatch_LotLeasedByAnother_Skips()
+    {
+        var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        // другой worker забрал лот
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, OtherOwner, TimeSpan.FromSeconds(10), Ct);
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(0);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Active);
+        updated.LeaseOwner.Should().Be(OtherOwner);
+    }
+
+    [Test]
+    public async Task ProcessBatch_LeaseExpired_ReclaimsAndFinishes()
+    {
+        var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, OtherOwner, TimeSpan.FromSeconds(10), Ct);
+        clock.Add(TimeSpan.FromSeconds(11));   // lease протух
+
+        var finished = await sut.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(1);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Finished);
+    }
+
+    [Test]
+    public async Task ProcessBatch_AfterFinish_ReleasesLease()
+    {
+        var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await sut.ProcessBatchAsync(Owner, Ct);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.LeaseOwner.Should().BeNull();
+        updated.LeaseUntil.Should().BeNull();
+    }
+
+    // ─── Батч-ограничение ────────────────────────────────────────
+
+    [Test]
+    public async Task ProcessBatch_RespectsBatchSize()
+    {
+        var options = Options.Create(new ExpiredLotsWorkerOptions
+        {
+            ExpiredLotsBatchSize = 3,
+            LeaseTtlSeconds = 10,
+        });
+        var smallBatchProcessor = new ExpiredLotsProcessor(
+            lotRepo, 
+            options, 
+            NullLogger<ExpiredLotsProcessor>.Instance);
+
+        for (var i = 0; i < 10; i++)
+        {
+            await lotRepo.CreateAsync(
+                LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)), Ct);
+        }
+
+        var finished = await smallBatchProcessor.ProcessBatchAsync(Owner, Ct);
+
+        finished.Should().Be(3);
+    }
+
+    [Test]
+    public async Task ProcessBatch_CalledTwice_FinishesOnlyOnce()
+    {
+        var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(lot, Ct);
+
+        var first = await sut.ProcessBatchAsync(Owner, Ct);
+        var second = await sut.ProcessBatchAsync(Owner, Ct);
+
+        first.Should().Be(1);
+        second.Should().Be(0);
+    }
+}
