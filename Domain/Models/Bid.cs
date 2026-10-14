@@ -4,7 +4,7 @@ public enum BidStatus
 { 
     Pending,
     Accepted,
-    Rejecte,
+    Rejected,
 }
 
 public class Bid

@@ -1,0 +1,103 @@
+﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Dtos;
+using Auction.Domain.Models;
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Auction.Controllers;
+
+[ApiController]
+[Route("api/lots")]
+public sealed class LotsController(IMapper mapper, ILotRepository lots, IBidRepository bids, IClock clock) : ControllerBase
+{
+    private readonly IMapper mapper = mapper;
+    private readonly ILotRepository lots = lots;
+    private readonly IBidRepository bids = bids;
+    private readonly IClock clock = clock;
+
+    [HttpPost]
+    public async Task<ActionResult<LotResponseDto>> Create(
+        [FromBody] CreateLotDto request, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var lot = new Lot
+        {
+            Id = Guid.NewGuid(),
+            Title = request.Title,
+            StartPrice = request.StartPrice,
+            CurrentPrice = request.StartPrice,
+            EndsAt = now.AddSeconds(request.DurationSeconds),
+            CreatedAt = now,
+            LastUpdated = now,
+        };
+
+        try
+        {
+            await lots.CreateAsync(lot, ct);
+            var response = mapper.Map<LotResponseDto>(lot);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = lot.Id },
+                response);
+        } catch (InvalidOperationException)
+        {
+            return BadRequest($"Lot {lot.Id} already exists");
+        }
+    }
+
+    /// <summary>Получить лот по id.</summary>
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<LotResponseDto>> GetById(Guid id, CancellationToken ct)
+    {
+        var lot = await lots.GetByIdAsync(id, ct);
+        if (lot is null)
+            return NotFound();
+
+        var response = mapper.Map<LotResponseDto>(lot);
+        return Ok(response);
+    }
+
+    /// <summary>Поставить ставку. Принимается только если выше текущей и торги активны.</summary>
+    [HttpPost("{id:guid}/bid")]
+    public async Task<ActionResult<BidResponseDto>> PlaceBid(
+        Guid id, [FromBody] PlaceBidRequestDto request, CancellationToken ct)
+    {
+        if (request.Amount <= 0)
+            return BadRequest("Amount должен быть > 0");
+
+        var now = clock.UtcNow;
+
+        // TODO: брать UserId из JWT после подключения аутентификации
+        var userId = Guid.NewGuid();
+
+        var bid = new Bid
+        {
+            Id = Guid.NewGuid(),
+            LotId = id,
+            UserId = userId,
+            Amount = request.Amount,
+            PlacedAt = now,
+        };
+
+        await bids.CreateAsync(bid, ct);
+
+        var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
+
+        bid.Status = result.Accepted ? BidStatus.Accepted : BidStatus.Rejected;
+
+        return Ok(mapper.Map<BidResponseDto>(bid));
+    }
+
+    [HttpGet("{id:guid}/bids")]
+    public async Task<ActionResult<IReadOnlyList<BidResponseDto>>> GetBids(Guid id, CancellationToken ct)
+    {
+        var lot = await lots.GetByIdAsync(id, ct);
+        if (lot is null)
+            return NotFound();
+
+        var lotBids = await bids.GetForLotAsync(id, ct);
+
+        return Ok(mapper.Map<IReadOnlyList<BidResponseDto>>(lotBids));
+    }
+}

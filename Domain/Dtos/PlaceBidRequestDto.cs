@@ -1,3 +1,10 @@
-﻿namespace Auction.Domain.Dtos;
+﻿using System.ComponentModel.DataAnnotations;
 
-public sealed record PlaceBidRequestDto(Guid LotId, decimal Amount);
+namespace Auction.Domain.Dtos;
+
+public sealed record PlaceBidRequestDto
+{
+    [Required]
+    [Range(0.01, double.MaxValue)]
+    public decimal Amount { get; init; }
+}

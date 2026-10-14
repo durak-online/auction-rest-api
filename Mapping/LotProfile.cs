@@ -1,0 +1,19 @@
+﻿using AutoMapper;
+using Auction.Domain.Dtos;
+using Auction.Domain.Models;
+
+namespace Auction.Mapping;
+
+public sealed class LotProfile : Profile
+{
+    public LotProfile()
+    {
+        CreateMap<Lot, LotResponseDto>()
+            .ForCtorParam(nameof(LotResponseDto.Id), opt => opt.MapFrom(src => src.Id))
+            .ForCtorParam(nameof(LotResponseDto.Title), opt => opt.MapFrom(src => src.Title))
+            .ForCtorParam(nameof(LotResponseDto.CurrentPrice), opt => opt.MapFrom(src => src.CurrentPrice))
+            .ForCtorParam(nameof(LotResponseDto.LeaderUserId), opt => opt.MapFrom(src => src.LeaderUserId))
+            .ForCtorParam(nameof(LotResponseDto.EndsAt), opt => opt.MapFrom(src => src.EndsAt))
+            .ForCtorParam(nameof(LotResponseDto.Status), opt => opt.MapFrom(src => src.Status));
+    }
+}
