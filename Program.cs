@@ -1,6 +1,7 @@
-using Auction;
 using Auction.Domain.Abstractions;
 using Auction.Infrastructure;
+using Auction.Infrastructure.Options;
+using Auction.Infrastructure.Workers;
 using Auction.Mapping;
 using Scalar.AspNetCore;
 
@@ -26,6 +27,10 @@ builder.Services
     .Bind(builder.Configuration.GetSection(CorsOptions.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+builder.Services
+    .AddOptions<ExpiredLotsWorkerOptions>()
+    .Bind(builder.Configuration.GetSection(ExpiredLotsWorkerOptions.SectionName))
+    .ValidateOnStart();
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
 {
@@ -45,6 +50,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
         .AllowAnyMethod()
         .AllowCredentials();   // нужен для SignalR с JWT
 }));
+
+builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 var app = builder.Build();
 

@@ -1,4 +1,4 @@
-﻿namespace Auction;
+﻿namespace Auction.Infrastructure.Options;
 
 public sealed class CorsOptions
 {

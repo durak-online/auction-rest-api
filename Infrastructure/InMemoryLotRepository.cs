@@ -24,46 +24,86 @@ public sealed class InMemoryLotRepository(IClock clock) : ILotRepository
 
     public Task<IReadOnlyList<Lot>> GetExpiredActiveAsync(int limit, CancellationToken ct)
     {
-        var count = 0;
         var result = new List<Lot>();
         var now = clock.UtcNow;
         foreach (var lot in lots.Values)
         {
-            if (lot.EndsAt <= now)
+            if (result.Count >= limit)
+                break;
+
+            lock (lot)
             {
-                count++;
+                if (lot.LeaseUntil is not null && lot.LeaseUntil > now
+                    || lot.Status != LotStatus.Active
+                    || lot.EndsAt > now)
+                    continue;
+
                 result.Add(lot);
             }
-            if (count >= limit)
-                break;
         }
 
         return Task.FromResult((IReadOnlyList<Lot>)result);
     }
 
-    public Task MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, CancellationToken ct)
+    public Task<bool> MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, string owner, CancellationToken ct)
     {
         if (!lots.TryGetValue(lotId, out var lot))
             throw new InvalidOperationException($"Lot {lotId} does not exists");
 
+        var now = clock.UtcNow;
         lock (lot)
         {
+            if (lot.LeaseOwner != owner
+                || lot.LeaseUntil is null
+                || lot.LeaseUntil <= now)
+                return Task.FromResult(false);
+
             lot.Status = LotStatus.Finished;
             lot.CurrentPrice = finalPrice;
             lot.LeaderUserId = winnerId;
+
+            lot.LeaseOwner = null;
+            lot.LeaseUntil = null;
         }
 
-        return Task.CompletedTask;
-    }
-
-    public Task ReleaseLeaseAsync(Guid lotId, string owner, CancellationToken ct)
-    {
-        throw new NotImplementedException();
+        return Task.FromResult(true);
     }
 
     public Task<bool> TryAcquireLeaseAsync(Guid lotId, string owner, TimeSpan ttl, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        if (!lots.TryGetValue(lotId, out var lot))
+            return Task.FromResult(false);
+
+        var now = clock.UtcNow;
+
+        lock (lot)
+        {
+            if (lot.LeaseUntil is null || lot.LeaseUntil <= now)
+            {
+                lot.LeaseOwner = owner;
+                lot.LeaseUntil = now.Add(ttl);
+                return Task.FromResult(true);
+            }
+
+            return Task.FromResult(false);
+        }
+    }
+
+    public Task ReleaseLeaseAsync(Guid lotId, string owner, CancellationToken ct)
+    {
+        if (!lots.TryGetValue(lotId, out var lot))
+            return Task.CompletedTask;
+
+        lock (lot)
+        {
+            if (lot.LeaseOwner == owner)
+            {
+                lot.LeaseOwner = null;
+                lot.LeaseUntil = null;
+            }
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task<BidAttemptResult> TryPlaceBidAsync(Guid lotId, Guid bidId, Guid userId, decimal newAmount, CancellationToken ct)

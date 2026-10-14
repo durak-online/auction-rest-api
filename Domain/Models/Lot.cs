@@ -18,4 +18,7 @@ public class Lot
 
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset LastUpdated { get; set; } = DateTimeOffset.UtcNow;
+
+    public string? LeaseOwner { get; set; }
+    public DateTimeOffset? LeaseUntil { get; set; }
 }

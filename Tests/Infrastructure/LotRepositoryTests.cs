@@ -13,6 +13,7 @@ public sealed class LotRepositoryTests
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly Guid DefaultUserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid DefaultBidId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly string DefaultWorkerName = "worker-1";
 
     private ILotRepository lotRepo = null!;
     private FakeClock clock = null!;
@@ -220,7 +221,13 @@ public sealed class LotRepositoryTests
         var lot = LotBuilder.Active(startPrice: 1000m);
         await lotRepo.CreateAsync(lot, Ct);
 
-        await lotRepo.MarkFinishedAsync(lot.Id, DefaultUserId, 2500m, Ct);
+        var acquired = await lotRepo.TryAcquireLeaseAsync(
+            lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        acquired.Should().BeTrue();
+
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, DefaultUserId, 2500m, DefaultWorkerName, Ct);
+        finished.Should().BeTrue();
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
         updated!.Status.Should().Be(LotStatus.Finished);
@@ -234,7 +241,12 @@ public sealed class LotRepositoryTests
         var lot = LotBuilder.Active(startPrice: 1000m);
         await lotRepo.CreateAsync(lot, Ct);
 
-        await lotRepo.MarkFinishedAsync(lot.Id, null, 1000m, Ct);
+        await lotRepo.TryAcquireLeaseAsync(
+            lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, null, 1000m, DefaultWorkerName, Ct);
+        finished.Should().BeTrue();
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
         updated!.Status.Should().Be(LotStatus.Finished);
@@ -244,8 +256,182 @@ public sealed class LotRepositoryTests
     [Test]
     public async Task MarkFinished_LotNotFound_Throws()
     {
-        var act = () => lotRepo.MarkFinishedAsync(Guid.NewGuid(), DefaultUserId, 100m, Ct);
+        var act = () => lotRepo.MarkFinishedAsync(Guid.NewGuid(), DefaultUserId, 100m, DefaultWorkerName, Ct);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task TryAcquireLease_FreeLot_Acquires()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        var acquired = await lotRepo.TryAcquireLeaseAsync(
+            lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+
+        acquired.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task TryAcquireLease_AlreadyLeased_ReturnsFalse()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        var second = await lotRepo.TryAcquireLeaseAsync(lot.Id, "worker-2", TimeSpan.FromSeconds(10), Ct);
+
+        second.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task TryAcquireLease_ExpiredLease_Acquires()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+
+        // Продвигаем время вперёд — lease истёк
+        clock.Add(TimeSpan.FromSeconds(11));
+
+        var second = await lotRepo.TryAcquireLeaseAsync(lot.Id, "worker-2", TimeSpan.FromSeconds(10), Ct);
+
+        second.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ReleaseLease_ByOwner_Releases()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        await lotRepo.ReleaseLeaseAsync(lot.Id, DefaultWorkerName, Ct);
+
+        var canAcquire = await lotRepo.TryAcquireLeaseAsync(
+            lot.Id, "worker-2", TimeSpan.FromSeconds(10), Ct);
+
+        canAcquire.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ReleaseLease_ByNonOwner_DoesNotRelease()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        await lotRepo.ReleaseLeaseAsync(lot.Id, "worker-2", Ct);   // чужой
+
+        var canAcquire = await lotRepo.TryAcquireLeaseAsync(
+            lot.Id, "worker-2", TimeSpan.FromSeconds(10), Ct);
+
+        canAcquire.Should().BeFalse();   // lease всё ещё у worker-1
+    }
+
+    [Test]
+    public async Task MarkFinished_WithValidLease_Succeeds()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        await lotRepo.MarkFinishedAsync(lot.Id, DefaultUserId, 2500m, DefaultWorkerName, Ct);
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Finished);
+        updated.CurrentPrice.Should().Be(2500m);
+        updated.LeaseOwner.Should().BeNull();   // lease освобождён
+    }
+
+    [Test]
+    public async Task GetExpiredActive_SkipsLeasedLots()
+    {
+        var expired = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(expired, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(expired.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+
+        var result = await lotRepo.GetExpiredActiveAsync(10, Ct);
+
+        result.Should().BeEmpty();   // залоченный пропущен
+    }
+
+    [Test]
+    public async Task GetExpiredActive_IncludesExpiredLease()
+    {
+        var expired = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
+        await lotRepo.CreateAsync(expired, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(expired.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        clock.Add(TimeSpan.FromSeconds(11));   // lease протух
+
+        var result = await lotRepo.GetExpiredActiveAsync(10, Ct);
+
+        result.Should().HaveCount(1);   // можно перезабрать
+    }
+
+    [Test]
+    public async Task MarkFinished_WithoutLease_ReturnsFalse()
+    {
+        var lot = LotBuilder.Active(startPrice: 1000m);
+        await lotRepo.CreateAsync(lot, Ct);
+
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, DefaultUserId, 2500m, DefaultWorkerName, Ct);
+
+        finished.Should().BeFalse();
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.Status.Should().Be(LotStatus.Active);   // не изменился
+        updated.CurrentPrice.Should().Be(1000m);
+    }
+
+    [Test]
+    public async Task MarkFinished_WrongOwner_ReturnsFalse()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, DefaultUserId, 2500m, "worker-B", Ct);   // чужой owner
+
+        finished.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task MarkFinished_ExpiredLease_ReturnsFalse()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        clock.Add(TimeSpan.FromSeconds(11));   // lease истёк
+
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, DefaultUserId, 2500m, DefaultWorkerName, Ct);
+
+        finished.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task MarkFinished_ReleasesLeaseOnSuccess()
+    {
+        var lot = LotBuilder.Active();
+        await lotRepo.CreateAsync(lot, Ct);
+
+        await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
+        var finished = await lotRepo.MarkFinishedAsync(
+            lot.Id, DefaultUserId, 2500m, DefaultWorkerName, Ct);
+
+        finished.Should().BeTrue();
+
+        var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated!.LeaseOwner.Should().BeNull();
+        updated.LeaseUntil.Should().BeNull();
     }
 }

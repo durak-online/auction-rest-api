@@ -24,7 +24,7 @@ public interface ILotRepository
     /// <summary>Освободить lease после завершения обработки</summary>
     Task ReleaseLeaseAsync(Guid lotId, string owner, CancellationToken ct);
 
-    Task MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, CancellationToken ct);
+    Task<bool> MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, string owner, CancellationToken ct);
 
     Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct);
 }
