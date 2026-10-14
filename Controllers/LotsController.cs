@@ -100,4 +100,11 @@ public sealed class LotsController(IMapper mapper, ILotRepository lots, IBidRepo
 
         return Ok(mapper.Map<IReadOnlyList<BidResponseDto>>(lotBids));
     }
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<LotResponseDto>>> GetAll(CancellationToken ct)
+    {
+        var all = await lots.GetAllAsync(ct);
+        return Ok(mapper.Map<IReadOnlyList<LotResponseDto>>(all));
+    }
 }

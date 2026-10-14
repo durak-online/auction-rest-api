@@ -187,3 +187,101 @@ button.ghost:hover:not(:disabled) { background: var(--border); }
 
 .badge.green { background: rgba(46, 204, 113, 0.15); color: var(--green); }
 .badge.red   { background: rgba(255, 92, 92, 0.15); color: var(--red); }
+
+.list-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.list-header h2 { margin: 0; }
+
+.empty {
+  padding: 60px 20px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+}
+
+.lot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.lot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.lot-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.lot-card.finished { opacity: 0.6; }
+
+.lot-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.lot-card-header h3 {
+  margin: 0;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lot-card-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.lot-card-body > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lot-card-price {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.badge.gray { background: rgba(138, 144, 162, 0.15); color: var(--muted); }
+
+.back-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.back-link:hover { color: var(--text); }

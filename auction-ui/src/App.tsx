@@ -1,31 +1,21 @@
-import { useState } from 'react';
-import { CreateLotForm } from './components/CreateLotForm';
-import { LotView } from './components/LotView';
-import type { LotResponseDto } from './types';
-import './App.css';
+import { Route, Routes } from 'react-router-dom';
+import { LotListPage } from './pages/LotListPage';
+import { LotDetailPage } from './pages/LotDetailPage';
 
 export default function App() {
-  const [activeLot, setActiveLot] = useState<LotResponseDto | null>(null);
+    return (
+        <div className="app">
+            <header>
+                <h1>🔨 Auction</h1>
+                <p className="muted">MVP для проверки бэкенда</p>
+            </header>
 
-  return (
-      <div className="app">
-        <header>
-          <h1>🔨 Auction</h1>
-          <p className="muted">MVP для проверки бэкенда</p>
-        </header>
-
-        <main>
-          {activeLot ? (
-              <>
-                <button className="ghost" onClick={() => setActiveLot(null)}>
-                  ← Создать другой лот
-                </button>
-                <LotView lotId={activeLot.id} />
-              </>
-          ) : (
-              <CreateLotForm onCreated={setActiveLot} />
-          )}
-        </main>
-      </div>
-  );
+            <main>
+                <Routes>
+                    <Route path="/" element={<LotListPage />} />
+                    <Route path="/lots/:id" element={<LotDetailPage />} />
+                </Routes>
+            </main>
+        </div>
+    );
 }

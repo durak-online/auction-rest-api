@@ -86,4 +86,12 @@ public sealed class InMemoryLotRepository(IClock clock) : ILotRepository
             return Task.FromResult(BidAttemptResult.Success(lot.CurrentPrice));
         }
     }
+
+    public Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct)
+    {
+        var result = lots.Values
+            .OrderByDescending(l => l.CreatedAt)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Lot>>(result);
+    }
 }

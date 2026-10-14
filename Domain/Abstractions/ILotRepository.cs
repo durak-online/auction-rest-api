@@ -25,6 +25,8 @@ public interface ILotRepository
     Task ReleaseLeaseAsync(Guid lotId, string owner, CancellationToken ct);
 
     Task MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, CancellationToken ct);
+
+    Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct);
 }
 
 public sealed record BidAttemptResult(bool Accepted, decimal CurrentPrice)

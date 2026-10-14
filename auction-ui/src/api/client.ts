@@ -32,6 +32,9 @@ export const api = {
     getLot: (id: string) =>
         http.get<LotResponseDto>(`/lots/${id}`).then((r) => r.data),
 
+    getAllLots: () =>
+        http.get<LotResponseDto[]>('/lots').then((r) => r.data),
+
     placeBid: (lotId: string, dto: PlaceBidRequestDto) =>
         http.post<BidResponseDto>(`/lots/${lotId}/bid`, dto).then((r) => r.data),
 
