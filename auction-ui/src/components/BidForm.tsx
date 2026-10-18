@@ -15,12 +15,21 @@ export function BidForm({ lot, onBidPlaced }: Props) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [lastResult, setLastResult] = useState<BidResponseDto | null>(null);
+
     const { user } = useAuth();
     const navigate = useNavigate();
+
+    // Сбрасываем старые сообщения, если юзер начал менять сумму
+    const handleAmountChange = (newAmount: number) => {
+        setAmount(newAmount);
+        setLastResult(null);
+        setError(null);
+    };
 
     async function submit() {
         setLoading(true);
         setError(null);
+        setLastResult(null);
         try {
             const bid = await api.placeBid(lot.id, { amount });
             setLastResult(bid);
@@ -55,7 +64,7 @@ export function BidForm({ lot, onBidPlaced }: Props) {
                     min={lot.currentPrice + 0.01}
                     step={0.01}
                     value={amount}
-                    onChange={(e) => setAmount(Number(e.target.value))}
+                    onChange={(e) => handleAmountChange(Number(e.target.value))}
                     disabled={disabled}
                     required
                 />
@@ -68,7 +77,7 @@ export function BidForm({ lot, onBidPlaced }: Props) {
                         type="button"
                         className="ghost"
                         disabled={disabled}
-                        onClick={() => setAmount(lot.currentPrice + delta)}
+                        onClick={() => handleAmountChange(lot.currentPrice + delta)}
                     >
                         +{delta}
                     </button>
@@ -79,7 +88,9 @@ export function BidForm({ lot, onBidPlaced }: Props) {
 
             {lastResult && (
                 <div className={lastResult.status === BidStatus.Accepted ? 'success' : 'error'}>
-                    {lastResult.status === BidStatus.Accepted ? '✅ Ставка принята' : '❌ Ставка отклонена'}
+                    {lastResult.status === BidStatus.Accepted
+                        ? '✅ Ставка успешно принята!'
+                        : '❌ Ставка отклонена (кто-то успел быстрее или сумма мала)'}
                 </div>
             )}
 
@@ -92,7 +103,7 @@ export function BidForm({ lot, onBidPlaced }: Props) {
             )}
 
             <button type="submit" disabled={disabled || loading}>
-                {loading ? 'Отправка…' : disabled ? 'Торги завершены' : 'Сделать ставку'}
+                {loading ? 'Отправка…' : isFinished ? 'Торги завершены' : !user ? 'Недоступно' : 'Сделать ставку'}
             </button>
         </form>
     );

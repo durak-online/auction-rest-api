@@ -9,14 +9,27 @@ export function BidList({ bids }: Props) {
 
     return (
         <ul className="bid-list">
-            {bids.map((b) => (
-                <li key={b.bidId} className={b.status === BidStatus.Accepted ? 'accepted' : 'rejected'}>
-                    <span className="mono">{b.bidId.slice(0, 8)}</span>
-                    <span className={`badge ${b.status === BidStatus.Accepted ? 'green' : 'red'}`}>
-            {b.status === BidStatus.Accepted ? 'принята' : 'отклонена'}
-          </span>
-                </li>
-            ))}
+            {bids.map((b) => {
+                let badgeClass = 'gray';
+                let badgeText = 'обработка';
+
+                if (b.status === BidStatus.Accepted) {
+                    badgeClass = 'green';
+                    badgeText = 'принята';
+                } else if (b.status === BidStatus.Rejected) {
+                    badgeClass = 'red';
+                    badgeText = 'отклонена';
+                }
+
+                return (
+                    <li key={b.bidId} className={badgeClass === 'green' ? 'accepted' : 'rejected'}>
+                        <span className="mono">{b.bidId.slice(0, 8)}</span>
+                        <span className={`badge ${badgeClass}`}>
+                            {badgeText}
+                        </span>
+                    </li>
+                );
+            })}
         </ul>
     );
 }

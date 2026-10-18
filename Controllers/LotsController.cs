@@ -115,6 +115,8 @@ public sealed class LotsController(
                 "Bid rejected. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, CurrentPrice={CurrentPrice}",
                 id, bid.Id, userId, request.Amount, result.CurrentPrice);
         }
+        
+        await bids.UpdateStatusAsync(bid.Id, bid.Status, ct);
 
         return Ok(mapper.Map<BidResponseDto>(bid));
     }
