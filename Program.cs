@@ -6,6 +6,10 @@ using Auction.Mapping;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
+using Microsoft.EntityFrameworkCore; 
+using Microsoft.AspNetCore.Authentication.JwtBearer; 
+using Microsoft.IdentityModel.Tokens; 
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,10 +23,36 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
+// DB
+builder.Services.AddDbContext<AuctionDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
+
+//JWT auth
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKey))
+        };
+    });
+builder.Services.AddAuthorization();
+
 // DI
 builder.Services.AddSingleton<IClock, SystemClock>();
-builder.Services.AddSingleton<ILotRepository, InMemoryLotRepository>();
-builder.Services.AddSingleton<IBidRepository, InMemoryBidRepository>();
+builder.Services.AddScoped<ILotRepository, EfLotRepository>();
+builder.Services.AddScoped<IBidRepository, EfBidRepository>();
+builder.Services.AddScoped<ExpiredLotsProcessor>();
+
 
 builder.Services.AddAutoMapper(cfg =>
 {
@@ -85,6 +115,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(); // localhost:5000/scalar
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

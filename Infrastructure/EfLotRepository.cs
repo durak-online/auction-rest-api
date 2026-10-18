@@ -1,0 +1,116 @@
+﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Auction.Infrastructure;
+
+public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<EfLotRepository> logger) : ILotRepository
+{
+    public async Task<Lot?> GetByIdAsync(Guid id, CancellationToken ct) =>
+        await db.Lots.FindAsync([id], ct);
+
+    public async Task CreateAsync(Lot lot, CancellationToken ct)
+    {
+        db.Lots.Add(lot);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Lot>> GetExpiredActiveAsync(int limit, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        return await db.Lots
+            .Where(l => l.Status == LotStatus.Active 
+                     && l.EndsAt <= now 
+                     && (l.LeaseUntil == null || l.LeaseUntil <= now))
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
+    public async Task<BidAttemptResult> TryPlaceBidAsync(Guid lotId, Guid bidId, Guid userId, decimal newAmount, CancellationToken ct)
+    {
+        var lot = await db.Lots.FindAsync([lotId], ct);
+        if (lot is null) return BidAttemptResult.Reject(0);
+
+        var now = clock.UtcNow;
+        
+        if (lot.Status != LotStatus.Active || lot.EndsAt <= now || newAmount <= lot.CurrentPrice)
+            return BidAttemptResult.Reject(lot.CurrentPrice);
+
+        lot.CurrentPrice = newAmount;
+        lot.LeaderUserId = userId;
+        lot.LastUpdated = now;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return BidAttemptResult.Success(lot.CurrentPrice);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Кто-то другой успел поставить ставку раньше
+            logger.LogWarning("Concurrency conflict placing bid for Lot {LotId}", lotId);
+            return BidAttemptResult.Reject(lot.CurrentPrice);
+        }
+    }
+
+    public async Task<bool> TryAcquireLeaseAsync(Guid lotId, string owner, TimeSpan ttl, CancellationToken ct)
+    {
+        var lot = await db.Lots.FindAsync([lotId], ct);
+        if (lot is null) return false;
+
+        var now = clock.UtcNow;
+        if (lot.LeaseUntil != null && lot.LeaseUntil > now) return false;
+
+        lot.LeaseOwner = owner;
+        lot.LeaseUntil = now.Add(ttl);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false; // Другой worker перехватил Lease
+        }
+    }
+
+    public async Task ReleaseLeaseAsync(Guid lotId, string owner, CancellationToken ct)
+    {
+        var lot = await db.Lots.FindAsync([lotId], ct);
+        if (lot != null && lot.LeaseOwner == owner)
+        {
+            lot.LeaseOwner = null;
+            lot.LeaseUntil = null;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task<bool> MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, string owner, CancellationToken ct)
+    {
+        var lot = await db.Lots.FindAsync([lotId], ct);
+        if (lot is null) return false;
+
+        var now = clock.UtcNow;
+        if (lot.LeaseOwner != owner || lot.LeaseUntil == null || lot.LeaseUntil <= now) return false;
+
+        lot.Status = LotStatus.Finished;
+        lot.CurrentPrice = finalPrice;
+        lot.LeaderUserId = winnerId;
+        lot.LeaseOwner = null;
+        lot.LeaseUntil = null;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct) =>
+        await db.Lots.OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
+}

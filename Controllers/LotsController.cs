@@ -1,13 +1,16 @@
-﻿using Auction.Domain.Abstractions;
+﻿using System.Security.Claims;
+using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Auction.Controllers;
 
 [ApiController]
 [Route("api/lots")]
+[Authorize] 
 public sealed class LotsController(
     IMapper mapper, 
     ILotRepository lots, 
@@ -59,6 +62,7 @@ public sealed class LotsController(
 
     /// <summary>Получить лот по id.</summary>
     [HttpGet("{id:guid}")]
+    [AllowAnonymous] // тоже, наверное, можно?
     public async Task<ActionResult<LotResponseDto>> GetById(Guid id, CancellationToken ct)
     {
         var lot = await lots.GetByIdAsync(id, ct);
@@ -74,14 +78,15 @@ public sealed class LotsController(
     public async Task<ActionResult<BidResponseDto>> PlaceBid(
         Guid id, [FromBody] PlaceBidRequestDto request, CancellationToken ct)
     {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+        
         var lot = await lots.GetByIdAsync(id, ct);
         if (lot is null)
             return NotFound();
 
         var now = clock.UtcNow;
-
-        // TODO: брать UserId из JWT после подключения аутентификации
-        var userId = Guid.NewGuid();
 
         var bid = new Bid
         {
@@ -127,6 +132,7 @@ public sealed class LotsController(
     }
 
     [HttpGet]
+    [AllowAnonymous] //Наверное, стоит разрешать получать рандому такое?
     public async Task<ActionResult<IReadOnlyList<LotResponseDto>>> GetAll(CancellationToken ct)
     {
         var all = await lots.GetAllAsync(ct);
