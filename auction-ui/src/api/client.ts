@@ -1,21 +1,38 @@
 import axios from 'axios';
 import type {
+    AuthRequestDto,
+    AuthResponse,
     BidResponseDto,
     CreateLotDto,
     LotResponseDto,
     PlaceBidRequestDto,
 } from '../types';
 
-const baseURL = import.meta.env.VITE_API_URL;
+const baseURL = import.meta.env.VITE_API_URL || '/api';
 
 const http = axios.create({
     baseURL,
     headers: { 'Content-Type': 'application/json' },
 });
 
+//токены во все запросы
+http.interceptors.request.use((config) => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
 http.interceptors.response.use(
     (r) => r,
     (error) => {
+        if (error.response?.status === 401) {
+            localStorage.removeItem('jwt_token');
+            localStorage.removeItem('user_info');
+            // редирект на /auth ?
+        }
+
         const message =
             error.response?.data?.title ??
             error.response?.data ??
@@ -26,6 +43,12 @@ http.interceptors.response.use(
 );
 
 export const api = {
+    login: (dto: AuthRequestDto) =>
+        http.post<AuthResponse>('/auth/login', dto).then((r) => r.data),
+
+    register: (dto: AuthRequestDto) =>
+        http.post<AuthResponse>('/auth/register', dto).then((r) => r.data),
+    
     createLot: (dto: CreateLotDto) =>
         http.post<LotResponseDto>('/lots', dto).then((r) => r.data),
 

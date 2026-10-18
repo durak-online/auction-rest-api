@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from '../api/client';
 import { BidStatus, LotStatus, type BidResponseDto, type LotResponseDto } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface Props {
     lot: LotResponseDto;
@@ -13,6 +15,8 @@ export function BidForm({ lot, onBidPlaced }: Props) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [lastResult, setLastResult] = useState<BidResponseDto | null>(null);
+    const { user } = useAuth();
+    const navigate = useNavigate();
 
     async function submit() {
         setLoading(true);
@@ -28,7 +32,8 @@ export function BidForm({ lot, onBidPlaced }: Props) {
         }
     }
 
-    const disabled = lot.status !== LotStatus.Active;
+    const isFinished = lot.status !== LotStatus.Active;
+    const disabled = isFinished || !user;
 
     return (
         <form
@@ -76,6 +81,14 @@ export function BidForm({ lot, onBidPlaced }: Props) {
                 <div className={lastResult.status === BidStatus.Accepted ? 'success' : 'error'}>
                     {lastResult.status === BidStatus.Accepted ? '✅ Ставка принята' : '❌ Ставка отклонена'}
                 </div>
+            )}
+
+            {!user && !isFinished && (
+                <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>
+                    <a href="#" onClick={(e) => { e.preventDefault(); navigate('/auth'); }} style={{ color: 'var(--accent)' }}>
+                        Войдите
+                    </a>, чтобы сделать ставку
+                </p>
             )}
 
             <button type="submit" disabled={disabled || loading}>

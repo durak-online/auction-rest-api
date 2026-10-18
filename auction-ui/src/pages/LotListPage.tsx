@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { CreateLotForm } from '../components/CreateLotForm';
 import { LotCard } from '../components/LotCard';
 import type { LotResponseDto } from '../types';
+import {useAuth} from "../context/AuthContext.tsx";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -13,6 +14,7 @@ export function LotListPage() {
     const [error, setError] = useState<string | null>(null);
     const [showForm, setShowForm] = useState(false);
     const navigate = useNavigate();
+    const { user } = useAuth(); 
 
     useEffect(() => {
         let active = true;
@@ -48,9 +50,13 @@ export function LotListPage() {
         <div className="list-page">
             <div className="list-header">
                 <h2>Активные лоты</h2>
-                <button onClick={() => setShowForm((s) => !s)}>
-                    {showForm ? 'Отмена' : '+ Создать лот'}
-                </button>
+                {user ? (
+                    <button onClick={() => setShowForm((s) => !s)}>
+                        {showForm ? 'Отмена' : '+ Создать лот'}
+                    </button>
+                ) : (
+                    <span className="muted">Войдите, чтобы создавать лоты</span>
+                )}
             </div>
 
             {showForm && <CreateLotForm onCreated={handleCreated} />}

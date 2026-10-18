@@ -38,3 +38,14 @@ export interface BidResponseDto {
     lotId: string;
     status: BidStatus;
 }
+
+export interface AuthResponse {
+    token: string;
+    userId: string;
+    username: string;
+}
+
+export interface AuthRequestDto {
+    username: string;
+    password: string;
+}
