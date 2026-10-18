@@ -20,12 +20,22 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
             b.Property(l => l.Version).IsRowVersion(); 
             b.HasIndex(l => l.Status);
             b.HasIndex(l => l.EndsAt);
+            
+            b.HasOne(l => l.LeaderUser)
+                .WithMany()
+                .HasForeignKey(l => l.LeaderUserId)
+                .OnDelete(DeleteBehavior.SetNull); 
         });
 
         modelBuilder.Entity<Bid>(b =>
         {
             b.HasIndex(x => x.LotId);
             b.HasIndex(x => x.UserId);
+            
+            b.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

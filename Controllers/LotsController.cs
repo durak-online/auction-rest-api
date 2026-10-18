@@ -140,4 +140,16 @@ public sealed class LotsController(
         var all = await lots.GetAllAsync(ct);
         return Ok(mapper.Map<IReadOnlyList<LotResponseDto>>(all));
     }
+    
+    [HttpGet("won")]
+    [Authorize]
+    public async Task<ActionResult<IReadOnlyList<LotResponseDto>>> GetWonLots(CancellationToken ct)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+
+        var lots = await this.lots.GetWonLotsAsync(userId, ct);
+        return Ok(mapper.Map<IReadOnlyList<LotResponseDto>>(lots));
+    }
 }

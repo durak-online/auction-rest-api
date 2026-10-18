@@ -65,7 +65,7 @@ export function LotDetailPage() {
                             />
                             <Stat
                                 label="Лидер"
-                                value={lot.leaderUserId ? lot.leaderUserId.slice(0, 8) : '—'}
+                                value={lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
                             />
                             <Stat
                                 label="Статус"

@@ -134,4 +134,9 @@ public sealed class InMemoryLotRepository(IClock clock) : ILotRepository
             .ToList();
         return Task.FromResult<IReadOnlyList<Lot>>(result);
     }
+
+    public Task<IReadOnlyList<Lot>> GetWonLotsAsync(Guid userId, CancellationToken ct)
+    {
+        throw new NotImplementedException();
+    }
 }

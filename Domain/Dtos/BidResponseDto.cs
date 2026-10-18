@@ -2,4 +2,10 @@
 
 namespace Auction.Domain.Dtos;
 
-public sealed record BidResponseDto(Guid BidId, Guid LotId, BidStatus Status);
+public sealed record BidResponseDto(
+    Guid BidId,
+    Guid LotId,
+    BidStatus Status,
+    decimal Amount,
+    string? Username,
+    DateTimeOffset PlacedAt);

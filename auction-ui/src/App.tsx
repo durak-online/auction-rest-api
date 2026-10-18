@@ -3,6 +3,7 @@ import { LotListPage } from './pages/LotListPage';
 import { LotDetailPage } from './pages/LotDetailPage';
 import { AuthPage } from './pages/AuthPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ProfilePage } from './pages/ProfilePage';
 
 function Header() {
     const { user, logout } = useAuth();
@@ -14,14 +15,16 @@ function Header() {
                 <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
                     <h1 style={{ margin: 0, fontSize: 28 }}>🔨 Auction</h1>
                 </Link>
-                <p className="muted" style={{ margin: '4px 0 0' }}>MVP для проверки бэкенда</p>
             </div>
 
             <div>
                 {user ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <span className="mono" style={{ color: 'var(--accent)' }}>@{user.username}</span>
-                        <button className="ghost" onClick={logout}>Выйти</button>
+                        {/* КЛИКАБЕЛЬНЫЙ ЮЗЕРНЕЙМ */}
+                        <Link to="/profile" className="mono" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 'bold' }}>
+                            @{user.username}
+                        </Link>
+                        <button className="ghost" onClick={() => { logout(); navigate('/'); }}>Выйти</button>
                     </div>
                 ) : (
                     <button onClick={() => navigate('/auth')}>Войти</button>
@@ -41,6 +44,7 @@ export default function App() {
                         <Route path="/" element={<LotListPage />} />
                         <Route path="/lots/:id" element={<LotDetailPage />} />
                         <Route path="/auth" element={<AuthPage />} />
+                        <Route path="/profile" element={<ProfilePage />} /> 
                     </Routes>
                 </main>
             </div>

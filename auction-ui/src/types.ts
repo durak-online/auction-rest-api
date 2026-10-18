@@ -25,6 +25,7 @@ export interface LotResponseDto {
     title: string;
     currentPrice: number;
     leaderUserId: string | null;
+    leaderUsername: string | null;
     endsAt: string;      // ISO 8601
     status: LotStatus;
 }
@@ -36,6 +37,9 @@ export interface PlaceBidRequestDto {
 export interface BidResponseDto {
     bidId: string;
     lotId: string;
+    amount: number;
+    username: string;
+    placedAt: string;
     status: BidStatus;
 }
 

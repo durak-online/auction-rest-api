@@ -27,17 +27,23 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
     (r) => r,
     (error) => {
-        if (error.response?.status === 401) {
+        const originalRequestUrl = error.config?.url || '';
+        
+        if (error.response?.status === 401 && !originalRequestUrl.includes('/auth/login')) {
             localStorage.removeItem('jwt_token');
             localStorage.removeItem('user_info');
-            // редирект на /auth ?
-        }
+            
+            window.dispatchEvent(new Event('auth:unauthorized'));
 
+            return Promise.reject(new Error('Cессия недействительна. Пожалуйста, авторизуйтесь или зарегистрируйтесь'));
+        }
+        
         const message =
             error.response?.data?.title ??
             error.response?.data ??
             error.message ??
-            'Неизвестная ошибка';
+            'Неизвестная ошибка сервера';
+
         return Promise.reject(new Error(typeof message === 'string' ? message : JSON.stringify(message)));
     },
 );
@@ -58,6 +64,9 @@ export const api = {
     getAllLots: () =>
         http.get<LotResponseDto[]>('/lots').then((r) => r.data),
 
+    getWonLots: () =>
+        http.get<LotResponseDto[]>('/lots/won').then((r) => r.data),
+    
     placeBid: (lotId: string, dto: PlaceBidRequestDto) =>
         http.post<BidResponseDto>(`/lots/${lotId}/bid`, dto).then((r) => r.data),
 

@@ -21,12 +21,30 @@ export function BidList({ bids }: Props) {
                     badgeText = 'отклонена';
                 }
 
+                // Форматируем время (например: 14:05:12)
+                const time = new Date(b.placedAt).toLocaleTimeString('ru-RU');
+
                 return (
                     <li key={b.bidId} className={badgeClass === 'green' ? 'accepted' : 'rejected'}>
-                        <span className="mono">{b.bidId.slice(0, 8)}</span>
-                        <span className={`badge ${badgeClass}`}>
-                            {badgeText}
-                        </span>
+                        {/* Имя и сумма вместо ID */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span className="mono" style={{ color: 'var(--accent)', fontWeight: 'bold' }}>
+                                @{b.username}
+                            </span>
+                            <span style={{ fontSize: 13, fontWeight: 500 }}>
+                                {b.amount.toLocaleString('ru-RU')} ₽
+                            </span>
+                        </div>
+
+                        {/* Статус и Время */}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                            <span className={`badge ${badgeClass}`}>
+                                {badgeText}
+                            </span>
+                            <span className="muted" style={{ fontSize: 11 }}>
+                                {time}
+                            </span>
+                        </div>
                     </li>
                 );
             })}

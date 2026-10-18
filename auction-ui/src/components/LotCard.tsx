@@ -27,9 +27,9 @@ export function LotCard({ lot }: Props) {
                 </div>
                 <div>
                     <span className="muted">Лидер</span>
-                    <span className="mono">
-            {lot.leaderUserId ? lot.leaderUserId.slice(0, 8) : '—'}
-          </span>
+                    <span className="mono" style={{ color: lot.leaderUsername ? 'var(--accent)' : 'inherit' }}>
+                        {lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
+                    </span>
                 </div>
             </div>
         </Link>

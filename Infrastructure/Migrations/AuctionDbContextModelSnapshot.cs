@@ -99,6 +99,8 @@ namespace Auction.Infrastructure.Migrations
 
                     b.HasIndex("EndsAt");
 
+                    b.HasIndex("LeaderUserId");
+
                     b.HasIndex("Status");
 
                     b.ToTable("Lots");
@@ -127,6 +129,27 @@ namespace Auction.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Auction.Domain.Models.Bid", b =>
+                {
+                    b.HasOne("Auction.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Auction.Domain.Models.Lot", b =>
+                {
+                    b.HasOne("Auction.Domain.Models.User", "LeaderUser")
+                        .WithMany()
+                        .HasForeignKey("LeaderUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("LeaderUser");
                 });
 #pragma warning restore 612, 618
         }

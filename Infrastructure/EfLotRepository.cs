@@ -7,7 +7,9 @@ namespace Auction.Infrastructure;
 public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<EfLotRepository> logger) : ILotRepository
 {
     public async Task<Lot?> GetByIdAsync(Guid id, CancellationToken ct) =>
-        await db.Lots.FindAsync([id], ct);
+        await db.Lots
+            .Include(l => l.LeaderUser) 
+            .FirstOrDefaultAsync(l => l.Id == id, ct);
 
     public async Task CreateAsync(Lot lot, CancellationToken ct)
     {
@@ -112,5 +114,15 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     }
 
     public async Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct) =>
-        await db.Lots.OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
+        await db.Lots
+            .Include(l => l.LeaderUser) 
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync(ct);
+    
+    public async Task<IReadOnlyList<Lot>> GetWonLotsAsync(Guid userId, CancellationToken ct) =>
+        await db.Lots
+            .Include(l => l.LeaderUser)
+            .Where(l => l.LeaderUserId == userId && l.Status == LotStatus.Finished)
+            .OrderByDescending(l => l.EndsAt)
+            .ToListAsync(ct);
 }

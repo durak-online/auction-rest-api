@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState, type ReactNode } from 'react';
+﻿import { createContext, useContext, useState, type ReactNode, useEffect } from 'react';
 import type { AuthResponse } from '../types';
 
 interface AuthContextType {
@@ -14,6 +14,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const saved = localStorage.getItem('user_info');
         return saved ? JSON.parse(saved) : null;
     });
+
+    useEffect(() => {
+        const handleUnauthorized = () => {
+            setUser(null);
+        };
+
+        window.addEventListener('auth:unauthorized', handleUnauthorized);
+        return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    }, []);
 
     const login = (data: AuthResponse) => {
         localStorage.setItem('jwt_token', data.token);

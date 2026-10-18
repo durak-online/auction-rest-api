@@ -13,6 +13,7 @@ public class Lot
     public decimal StartPrice { get; init; }
     public decimal CurrentPrice { get; set; }
     public Guid? LeaderUserId { get; set; }
+    public User? LeaderUser { get; set; } 
     public DateTimeOffset EndsAt { get; init; }
     public LotStatus Status { get; set; } = LotStatus.Active;
 
