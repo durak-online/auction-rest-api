@@ -26,6 +26,7 @@ export interface LotResponseDto {
     currentPrice: number;
     leaderUserId: string | null;
     leaderUsername: string | null;
+    creatorUserId: string;
     endsAt: string;      // ISO 8601
     status: LotStatus;
 }

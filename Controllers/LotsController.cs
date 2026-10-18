@@ -25,9 +25,14 @@ public sealed class LotsController(
     private readonly ILogger<LotsController> logger = logger;
 
     [HttpPost]
+    [Authorize] 
     public async Task<ActionResult<LotResponseDto>> Create(
         [FromBody] CreateLotDto request, CancellationToken ct)
     {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+        
         var now = clock.UtcNow;
         var lot = new Lot
         {
@@ -38,6 +43,7 @@ public sealed class LotsController(
             EndsAt = now.AddSeconds(request.DurationSeconds),
             CreatedAt = now,
             LastUpdated = now,
+            CreatorUserId = userId,
         };
 
         try
@@ -85,6 +91,11 @@ public sealed class LotsController(
         var lot = await lots.GetByIdAsync(id, ct);
         if (lot is null)
             return NotFound();
+        
+        if (lot.CreatorUserId == userId)
+        {
+            return BadRequest("Вы не можете делать ставки на свой собственный лот.");
+        }
 
         var now = clock.UtcNow;
 

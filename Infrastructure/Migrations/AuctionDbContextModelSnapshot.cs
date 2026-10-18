@@ -61,6 +61,9 @@ namespace Auction.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("CreatorUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("CurrentPrice")
                         .HasColumnType("numeric");
 
@@ -96,6 +99,8 @@ namespace Auction.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorUserId");
 
                     b.HasIndex("EndsAt");
 
@@ -144,10 +149,18 @@ namespace Auction.Infrastructure.Migrations
 
             modelBuilder.Entity("Auction.Domain.Models.Lot", b =>
                 {
+                    b.HasOne("Auction.Domain.Models.User", "CreatorUser")
+                        .WithMany()
+                        .HasForeignKey("CreatorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Auction.Domain.Models.User", "LeaderUser")
                         .WithMany()
                         .HasForeignKey("LeaderUserId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatorUser");
 
                     b.Navigation("LeaderUser");
                 });

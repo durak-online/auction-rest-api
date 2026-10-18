@@ -16,6 +16,7 @@ public sealed class LotProfile : Profile
             .ForCtorParam(nameof(LotResponseDto.EndsAt), opt => opt.MapFrom(src => src.EndsAt))
             .ForCtorParam(nameof(LotResponseDto.Status), opt => opt.MapFrom(src => src.Status))
             .ForCtorParam(nameof(LotResponseDto.LeaderUsername),
-                opt => opt.MapFrom(src => src.LeaderUser != null ? src.LeaderUser.Username : null));
+                opt => opt.MapFrom(src => src.LeaderUser != null ? src.LeaderUser.Username : null))
+            .ForCtorParam(nameof(LotResponseDto.CreatorUserId), opt => opt.MapFrom(src => src.CreatorUserId));
     }
 }

@@ -1,9 +1,9 @@
 ﻿namespace Auction.Domain.Models;
 
-public enum LotStatus 
-{ 
-    Active, 
-    Finished,
+public enum LotStatus
+{
+    Active,
+    Finished
 }
 
 public class Lot
@@ -12,8 +12,11 @@ public class Lot
     public string Title { get; init; } = default!;
     public decimal StartPrice { get; init; }
     public decimal CurrentPrice { get; set; }
+
+    public Guid CreatorUserId { get; set; }
+    public User? CreatorUser { get; set; }
     public Guid? LeaderUserId { get; set; }
-    public User? LeaderUser { get; set; } 
+    public User? LeaderUser { get; set; }
     public DateTimeOffset EndsAt { get; init; }
     public LotStatus Status { get; set; } = LotStatus.Active;
 
@@ -22,7 +25,7 @@ public class Lot
 
     public string? LeaseOwner { get; set; }
     public DateTimeOffset? LeaseUntil { get; set; }
-    
+
     // Для оптимистичной блокировки Optimistic Concurrency (отслеживание версии)
     public uint Version { get; set; }
 }

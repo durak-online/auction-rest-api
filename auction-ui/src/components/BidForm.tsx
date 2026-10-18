@@ -42,7 +42,9 @@ export function BidForm({ lot, onBidPlaced }: Props) {
     }
 
     const isFinished = lot.status !== LotStatus.Active;
-    const disabled = isFinished || !user;
+    
+    const isCreator = user?.userId === lot.creatorUserId;
+    const disabled = isFinished || !user || isCreator;
 
     return (
         <form
@@ -99,6 +101,12 @@ export function BidForm({ lot, onBidPlaced }: Props) {
                     <a href="#" onClick={(e) => { e.preventDefault(); navigate('/auth'); }} style={{ color: 'var(--accent)' }}>
                         Войдите
                     </a>, чтобы сделать ставку
+                </p>
+            )}
+            
+            {isCreator && !isFinished && (
+                <p style={{ fontSize: 13, textAlign: 'center', color: 'var(--yellow)', fontWeight: 500 }}>
+                    Это ваш лот. Вы не можете участвовать в торгах.
                 </p>
             )}
 

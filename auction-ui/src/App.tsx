@@ -15,16 +15,25 @@ function Header() {
                 <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
                     <h1 style={{ margin: 0, fontSize: 28 }}>🔨 Auction</h1>
                 </Link>
+                <p className="muted" style={{ margin: '4px 0 0' }}>MVP для проверки бэкенда</p>
             </div>
 
             <div>
                 {user ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        {/* КЛИКАБЕЛЬНЫЙ ЮЗЕРНЕЙМ */}
-                        <Link to="/profile" className="mono" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 'bold' }}>
-                            @{user.username}
-                        </Link>
-                        <button className="ghost" onClick={() => { logout(); navigate('/'); }}>Выйти</button>
+                        {/* ЛИЧНЫЙ КАБИНЕТ ТЕПЕРЬ КНОПКА */}
+                        <button
+                            className="ghost"
+                            onClick={() => navigate('/profile')}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent)', borderColor: 'var(--border)' }}
+                        >
+                            <span style={{ fontSize: '16px' }}>👤</span>
+                            <span className="mono" style={{ fontWeight: 600 }}>@{user.username}</span>
+                        </button>
+
+                        <button className="ghost" onClick={() => { logout(); navigate('/'); }}>
+                            Выйти
+                        </button>
                     </div>
                 ) : (
                     <button onClick={() => navigate('/auth')}>Войти</button>

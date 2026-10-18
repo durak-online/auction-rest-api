@@ -8,5 +8,6 @@ public sealed record LotResponseDto(
     decimal CurrentPrice, 
     Guid? LeaderUserId,
     string? LeaderUsername,
+    Guid CreatorUserId,
     DateTimeOffset EndsAt, 
     LotStatus Status);

@@ -25,6 +25,11 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
                 .WithMany()
                 .HasForeignKey(l => l.LeaderUserId)
                 .OnDelete(DeleteBehavior.SetNull); 
+            
+            b.HasOne(l => l.CreatorUser)
+                .WithMany()
+                .HasForeignKey(l => l.CreatorUserId)
+                .OnDelete(DeleteBehavior.Restrict); 
         });
 
         modelBuilder.Entity<Bid>(b =>
