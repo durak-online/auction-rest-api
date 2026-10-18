@@ -10,6 +10,7 @@ internal static class LotBuilder
         decimal startPrice = 1000m,
         decimal? currentPrice = null,
         Guid? leaderUserId = null,
+        Guid? creatorUserId = null,
         DateTimeOffset? endsAt = null)
     {
         return new Lot
@@ -19,6 +20,7 @@ internal static class LotBuilder
             StartPrice = startPrice,
             CurrentPrice = currentPrice ?? startPrice,
             LeaderUserId = leaderUserId,
+            CreatorUserId = creatorUserId ?? Guid.NewGuid(),
             EndsAt = endsAt ?? DateTimeOffset.UtcNow.AddMinutes(5),
         };
     }

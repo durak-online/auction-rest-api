@@ -1,7 +1,7 @@
-﻿using Auction.Domain.Abstractions;
-using Auction.Domain.Models;
+﻿using Auction.Domain.Models;
 using Auction.Infrastructure;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 
 namespace Auction.Tests.Infrastructure;
@@ -10,16 +10,36 @@ namespace Auction.Tests.Infrastructure;
 public sealed class BidRepositoryTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
-    private IBidRepository bidRepo = null!;
+    private AuctionDbContext db = null!;
+    private EfBidRepository bidRepo = null!;
+    private User testUser = null!;
 
     [SetUp]
-    public void SetUp() => bidRepo = new InMemoryBidRepository();
+    public void SetUp()
+    {
+        var options = new DbContextOptionsBuilder<AuctionDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
 
-    private static Bid Bid(Guid lotId, decimal amount, DateTimeOffset placedAt) => new()
+        db = new AuctionDbContext(options);
+        bidRepo = new EfBidRepository(db);
+        
+        testUser = new User { Id = Guid.NewGuid(), Username = "test_bidder" };
+        db.Users.Add(testUser);
+        db.SaveChanges();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        db.Dispose();
+    }
+
+    private Bid CreateTestBid(Guid lotId, decimal amount, DateTimeOffset placedAt) => new()
     {
         Id = Guid.NewGuid(),
         LotId = lotId,
-        UserId = Guid.NewGuid(),
+        UserId = testUser.Id, 
         Amount = amount,
         PlacedAt = placedAt,
     };
@@ -28,7 +48,7 @@ public sealed class BidRepositoryTests
     public async Task Insert_ThenGetForLot_ReturnsBid()
     {
         var lotId = Guid.NewGuid();
-        var bid = Bid(lotId, 1500m, DateTimeOffset.UtcNow);
+        var bid = CreateTestBid(lotId, 1500m, DateTimeOffset.UtcNow);
 
         await bidRepo.CreateAsync(bid, Ct);
         var result = await bidRepo.GetForLotAsync(lotId, Ct);
@@ -41,8 +61,8 @@ public sealed class BidRepositoryTests
     {
         var lotA = Guid.NewGuid();
         var lotB = Guid.NewGuid();
-        await bidRepo.CreateAsync(Bid(lotA, 1000m, DateTimeOffset.UtcNow), Ct);
-        await bidRepo.CreateAsync(Bid(lotB, 2000m, DateTimeOffset.UtcNow), Ct);
+        await bidRepo.CreateAsync(CreateTestBid(lotA, 1000m, DateTimeOffset.UtcNow), Ct);
+        await bidRepo.CreateAsync(CreateTestBid(lotB, 2000m, DateTimeOffset.UtcNow), Ct);
 
         var result = await bidRepo.GetForLotAsync(lotA, Ct);
 
@@ -54,12 +74,14 @@ public sealed class BidRepositoryTests
     {
         var lotId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        await bidRepo.CreateAsync(Bid(lotId, 1000m, now.AddSeconds(-10)), Ct);
-        await bidRepo.CreateAsync(Bid(lotId, 2000m, now), Ct);
-        await bidRepo.CreateAsync(Bid(lotId, 1500m, now.AddSeconds(-5)), Ct);
+        
+        await bidRepo.CreateAsync(CreateTestBid(lotId, 1000m, now.AddSeconds(-10)), Ct);
+        await bidRepo.CreateAsync(CreateTestBid(lotId, 2000m, now), Ct);
+        await bidRepo.CreateAsync(CreateTestBid(lotId, 1500m, now.AddSeconds(-5)), Ct);
 
         var result = await bidRepo.GetForLotAsync(lotId, Ct);
 
+        // Проверяем, что первая ставка в списке - самая новая по времени
         result.Select(b => b.Amount).Should().ContainInOrder(2000m, 1500m, 1000m);
     }
 
@@ -67,7 +89,18 @@ public sealed class BidRepositoryTests
     public async Task GetForLot_NoBids_ReturnsEmpty()
     {
         var result = await bidRepo.GetForLotAsync(Guid.NewGuid(), Ct);
-
         result.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task UpdateStatusAsync_ChangesStatusInDb()
+    {
+        var bid = CreateTestBid(Guid.NewGuid(), 1000m, DateTimeOffset.UtcNow);
+        await bidRepo.CreateAsync(bid, Ct);
+
+        await bidRepo.UpdateStatusAsync(bid.Id, BidStatus.Accepted, Ct);
+
+        var updatedBid = await db.Bids.FindAsync(bid.Id);
+        updatedBid!.Status.Should().Be(BidStatus.Accepted);
     }
 }

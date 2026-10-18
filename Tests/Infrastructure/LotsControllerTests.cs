@@ -1,4 +1,5 @@
-﻿using Auction.Controllers;
+﻿using System.Security.Claims;
+using Auction.Controllers;
 using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
@@ -6,6 +7,7 @@ using Auction.Mapping;
 using Auction.Tests.Fixtures;
 using AutoMapper;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -17,6 +19,9 @@ namespace Auction.Tests.Infrastructure;
 public sealed class LotsControllerTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
+    
+    private static readonly Guid DefaultUserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid OtherUserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private Mock<ILotRepository> lotRepo = null!;
     private Mock<IBidRepository> bidRepo = null!;
@@ -40,6 +45,20 @@ public sealed class LotsControllerTests
         mapper = config.CreateMapper();
 
         lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock, NullLogger<LotsController>.Instance);
+        
+        SetUser(DefaultUserId);
+    }
+    
+    private void SetUser(Guid userId)
+    {
+        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+        var identity = new ClaimsIdentity(claims, "TestAuth");
+        var principal = new ClaimsPrincipal(identity);
+        
+        lotsController.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = principal }
+        };
     }
 
     [Test]
@@ -65,6 +84,7 @@ public sealed class LotsControllerTests
         body.CurrentPrice.Should().Be(1000m);
         body.Status.Should().Be(LotStatus.Active);
         body.EndsAt.Should().Be(clock.UtcNow.AddSeconds(300));
+        body.CreatorUserId.Should().Be(DefaultUserId); 
     }
 
     [Test]
@@ -92,6 +112,7 @@ public sealed class LotsControllerTests
         captured.Status.Should().Be(LotStatus.Active);
         captured.EndsAt.Should().Be(clock.UtcNow.AddSeconds(300));
         captured.CreatedAt.Should().Be(clock.UtcNow);
+        captured.CreatorUserId.Should().Be(DefaultUserId); 
 
         lotRepo.Verify(x => x.CreateAsync(It.IsAny<Lot>(), Ct), Times.Once);
     }
@@ -124,17 +145,16 @@ public sealed class LotsControllerTests
     public async Task PlaceBid_Accepted_ReturnsAcceptedBid()
     {
         var lotId = Guid.NewGuid();
-
+        
         lotRepo
             .Setup(x => x.GetByIdAsync(lotId, Ct))
-            .ReturnsAsync(LotBuilder.Active(id: lotId));
+            .ReturnsAsync(LotBuilder.Active(id: lotId, creatorUserId: OtherUserId));
 
-        bidRepo
-            .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
-            .Returns(Task.CompletedTask);
+        bidRepo.Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct)).Returns(Task.CompletedTask);
+        bidRepo.Setup(x => x.UpdateStatusAsync(It.IsAny<Guid>(), BidStatus.Accepted, Ct)).Returns(Task.CompletedTask);
 
         lotRepo
-            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1500m, Ct))
+            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), DefaultUserId, 1500m, Ct))
             .ReturnsAsync(BidAttemptResult.Success(1500m));
 
         var action = await lotsController.PlaceBid(lotId, new PlaceBidRequestDto { Amount = 1500m }, Ct);
@@ -152,11 +172,13 @@ public sealed class LotsControllerTests
 
         lotRepo
             .Setup(x => x.GetByIdAsync(lotId, Ct))
-            .ReturnsAsync(LotBuilder.Active(id: lotId));
+            .ReturnsAsync(LotBuilder.Active(id: lotId, creatorUserId: OtherUserId));
 
         bidRepo.Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct)).Returns(Task.CompletedTask);
+        bidRepo.Setup(x => x.UpdateStatusAsync(It.IsAny<Guid>(), BidStatus.Rejected, Ct)).Returns(Task.CompletedTask);
+        
         lotRepo
-            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1200m, Ct))
+            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), DefaultUserId, 1200m, Ct))
             .ReturnsAsync(BidAttemptResult.Reject(1500m));
 
         var action = await lotsController.PlaceBid(lotId, new PlaceBidRequestDto { Amount = 1200m }, Ct);
@@ -174,15 +196,17 @@ public sealed class LotsControllerTests
 
         lotRepo
             .Setup(x => x.GetByIdAsync(lotId, Ct))
-            .ReturnsAsync(LotBuilder.Active(id: lotId));
+            .ReturnsAsync(LotBuilder.Active(id: lotId, creatorUserId: OtherUserId));
 
         bidRepo
             .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
             .Callback<Bid, CancellationToken>((b, _) => captured = b)
             .Returns(Task.CompletedTask);
+            
+        bidRepo.Setup(x => x.UpdateStatusAsync(It.IsAny<Guid>(), BidStatus.Accepted, Ct)).Returns(Task.CompletedTask);
 
         lotRepo
-            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1500m, Ct))
+            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), DefaultUserId, 1500m, Ct))
             .ReturnsAsync(BidAttemptResult.Success(1500m));
 
         await lotsController.PlaceBid(lotId, new PlaceBidRequestDto { Amount = 1500m }, Ct);
@@ -193,7 +217,7 @@ public sealed class LotsControllerTests
 
         bidRepo.Verify(x => x.CreateAsync(It.IsAny<Bid>(), Ct), Times.Once);
         lotRepo.Verify(x => x.TryPlaceBidAsync(
-            lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1500m, Ct), Times.Once);
+            lotId, It.IsAny<Guid>(), DefaultUserId, 1500m, Ct), Times.Once);
     }
 
     [Test]
@@ -205,15 +229,17 @@ public sealed class LotsControllerTests
 
         lotRepo
             .Setup(x => x.GetByIdAsync(lotId, Ct))
-            .ReturnsAsync(LotBuilder.Active(id: lotId));
+            .ReturnsAsync(LotBuilder.Active(id: lotId, creatorUserId: OtherUserId));
 
         bidRepo
             .Setup(x => x.CreateAsync(It.IsAny<Bid>(), Ct))
             .Callback<Bid, CancellationToken>((b, _) => persistedBidId = b.Id)
             .Returns(Task.CompletedTask);
+            
+        bidRepo.Setup(x => x.UpdateStatusAsync(It.IsAny<Guid>(), BidStatus.Accepted, Ct)).Returns(Task.CompletedTask);
 
         lotRepo
-            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), It.IsAny<Guid>(), 1500m, Ct))
+            .Setup(x => x.TryPlaceBidAsync(lotId, It.IsAny<Guid>(), DefaultUserId, 1500m, Ct))
             .Callback<Guid, Guid, Guid, decimal, CancellationToken>(
                 (_, bidId, _, _, _) => attemptedBidId = bidId)
             .ReturnsAsync(BidAttemptResult.Success(1500m));
@@ -229,7 +255,6 @@ public sealed class LotsControllerTests
     {
         var lotId = Guid.NewGuid();
 
-        // Лот не существует
         lotRepo
             .Setup(x => x.GetByIdAsync(lotId, Ct))
             .ReturnsAsync((Lot?)null);
@@ -241,18 +266,8 @@ public sealed class LotsControllerTests
 
         action.Result.Should().BeOfType<NotFoundResult>();
 
-        bidRepo.Verify(
-            x => x.CreateAsync(It.IsAny<Bid>(), Ct),
-            Times.Never);
-
-        lotRepo.Verify(
-            x => x.TryPlaceBidAsync(
-                It.IsAny<Guid>(),
-                It.IsAny<Guid>(),
-                It.IsAny<Guid>(),
-                It.IsAny<decimal>(),
-                Ct),
-            Times.Never);
+        bidRepo.Verify(x => x.CreateAsync(It.IsAny<Bid>(), Ct), Times.Never);
+        lotRepo.Verify(x => x.TryPlaceBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<decimal>(), Ct), Times.Never);
     }
 
     [Test]
@@ -284,5 +299,47 @@ public sealed class LotsControllerTests
 
         action.Result.Should().BeOfType<NotFoundResult>();
         bidRepo.Verify(x => x.GetForLotAsync(It.IsAny<Guid>(), Ct), Times.Never);
+    }
+
+    // новые
+
+    [Test]
+    public async Task PlaceBid_CreatorTriesToBidOwnLot_ReturnsBadRequest()
+    {
+        var lotId = Guid.NewGuid();
+        var lot = LotBuilder.Active(id: lotId, creatorUserId: DefaultUserId);
+        lotRepo.Setup(x => x.GetByIdAsync(lotId, Ct)).ReturnsAsync(lot);
+
+        var action = await lotsController.PlaceBid(lotId, new PlaceBidRequestDto { Amount = 1500m }, Ct);
+
+        var badRequest = action.Result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        badRequest.Value.Should().Be("Вы не можете делать ставки на свой собственный лот.");
+
+        bidRepo.Verify(x => x.CreateAsync(It.IsAny<Bid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task GetWonLots_ReturnsLotsForCurrentUser()
+    {
+        var lots = new List<Lot> { LotBuilder.Finished(Guid.NewGuid(), leaderUserId: DefaultUserId) };
+        
+        lotRepo.Setup(x => x.GetWonLotsAsync(DefaultUserId, Ct)).ReturnsAsync(lots);
+
+        var action = await lotsController.GetWonLots(Ct);
+
+        var ok = action.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var body = ok.Value.Should().BeAssignableTo<IReadOnlyList<LotResponseDto>>().Subject;
+        body.Should().HaveCount(1);
+        body[0].Id.Should().Be(lots[0].Id);
+    }
+
+    [Test]
+    public async Task UnauthorizedUser_PlaceBid_ReturnsUnauthorized()
+    {
+        lotsController.ControllerContext.HttpContext.User = new ClaimsPrincipal();
+
+        var action = await lotsController.PlaceBid(Guid.NewGuid(), new PlaceBidRequestDto { Amount = 100m }, Ct);
+
+        action.Result.Should().BeOfType<UnauthorizedResult>();
     }
 }
