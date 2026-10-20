@@ -136,6 +136,33 @@ namespace Auction.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Auction.Domain.Models.Wallet", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AvailableBalance")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("LastUpdated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("ReservedBalance")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Wallets", t =>
+                        {
+                            t.HasCheckConstraint("CK_Wallet_Available_Positive", "\"AvailableBalance\" >= 0");
+
+                            t.HasCheckConstraint("CK_Wallet_Reserved_Positive", "\"ReservedBalance\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Auction.Domain.Models.Bid", b =>
                 {
                     b.HasOne("Auction.Domain.Models.User", "User")
@@ -163,6 +190,15 @@ namespace Auction.Infrastructure.Migrations
                     b.Navigation("CreatorUser");
 
                     b.Navigation("LeaderUser");
+                });
+
+            modelBuilder.Entity("Auction.Domain.Models.Wallet", b =>
+                {
+                    b.HasOne("Auction.Domain.Models.User", null)
+                        .WithOne()
+                        .HasForeignKey("Auction.Domain.Models.Wallet", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
