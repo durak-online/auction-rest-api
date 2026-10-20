@@ -1,4 +1,5 @@
 ﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Models;
 using Auction.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 
@@ -7,15 +8,18 @@ namespace Auction.Infrastructure.Workers;
 public sealed class ExpiredLotsProcessor(
     ILotRepository lots,
     IOptions<ExpiredLotsWorkerOptions> options,
-    ILogger<ExpiredLotsProcessor> logger)
+    ILogger<ExpiredLotsProcessor> logger,
+    IWalletRepository wallets)
 {
     private readonly ILotRepository lots = lots;
     private readonly ExpiredLotsWorkerOptions options = options.Value;
     private readonly ILogger<ExpiredLotsProcessor> logger = logger;
+    private readonly IWalletRepository wallets = wallets;
 
     /// <summary>
     /// Обрабатывает один батч истёкших лотов. Возвращает количество успешно завершённых.
     /// </summary>
+    [Transactional]
     public async Task<int> ProcessBatchAsync(string owner, CancellationToken ct)
     {
         var leaseTtl = TimeSpan.FromSeconds(options.LeaseTtlSeconds);
@@ -56,6 +60,24 @@ public sealed class ExpiredLotsProcessor(
                         "Lot {LotId} could not be finished: lease lost or taken by another worker",
                         candidate.Id);
                     continue;
+                }
+
+                if (candidate.LeaderUserId.HasValue)
+                {
+                    await wallets.CommitReservedAsync(
+                        candidate.LeaderUserId.Value,
+                        candidate.CurrentPrice,
+                        ct);
+
+                    await wallets.DepositAsync(
+                        candidate.CreatorUserId,
+                        candidate.CurrentPrice,
+                        ct
+                        );
+
+                    logger.LogInformation(
+                        "Funds committed for lot {LotId}. Winner={WinnerId}, Amount={Price}",
+                        candidate.Id, candidate.LeaderUserId, candidate.CurrentPrice);
                 }
 
                 logger.LogInformation(
