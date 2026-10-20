@@ -4,9 +4,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Auction.Infrastructure.Repositories;
 
-public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWalletRepository
+public sealed class EfWalletRepository(
+    AuctionDbContext db, 
+    IClock clock,
+    ILogger<EfWalletRepository> logger) : IWalletRepository
 {
     private readonly IClock clock = clock;
+    private readonly ILogger<EfWalletRepository> logger = logger;
 
     public Task<Wallet?> GetByUserIdAsync(Guid userId, CancellationToken ct)
     {
@@ -38,13 +42,28 @@ public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWal
         if (amount <= 0) 
             throw new ArgumentException($"Deposit amount must be positive, got {amount}");
 
+        var walletBefore = await db.Wallets.AsNoTracking().FirstOrDefaultAsync(w => w.UserId == userId, ct);
+
+        if (walletBefore is null)
+        {
+            logger.LogWarning("TryReserve Failed: Wallet not found. UserId={UserId}", userId);
+            return false;
+        }
+
+        logger.LogInformation(
+            "TryReserve Started. UserId={UserId}, RequestedAmount={Amount}, AvailableBefore={Available}, ReservedBefore={Reserved}",
+            userId, amount, walletBefore.AvailableBalance, walletBefore.ReservedBalance);
+
         var rowsAffected = await db.Wallets
-            .Where(w => w.UserId == userId && (w.AvailableBalance - w.ReservedBalance) >= amount)
+            .Where(w => w.UserId == userId && w.AvailableBalance >= amount)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance - amount) // Списываем из доступных
-                .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance + amount) // Добавляем в замороженные
-                .SetProperty(w => w.LastUpdated, clock.UtcNow),
-                ct);
+                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance - amount)
+                .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance + amount)
+                .SetProperty(w => w.LastUpdated, DateTimeOffset.UtcNow), ct);
+
+        logger.LogInformation(
+            "TryReserve Finished. UserId={UserId}, Amount={Amount}, RowsAffected={RowsAffected}",
+            userId, amount, rowsAffected);
 
         return rowsAffected > 0;
     }

@@ -34,7 +34,6 @@ export function SlotMachine() {
         if (spinning || bet === '' || bet <= 0) return;
 
         if (available <= 0) {
-            setSpinning(true);
             try {
                 await api.bailout();
                 await refreshWallet();

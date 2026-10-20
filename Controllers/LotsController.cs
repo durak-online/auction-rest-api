@@ -101,15 +101,24 @@ public sealed class LotsController(
             return BadRequest("Вы не можете делать ставки на свой собственный лот.");
         }
 
-        var reserved = await wallets.TryReserveAsync(userId, request.Amount, ct);
+        var isAlreadyLeader = lot.LeaderUserId == userId;
+        var oldLeaderId = lot.LeaderUserId;
+        var oldPrice = lot.CurrentPrice;
+
+        var amountToReserve = isAlreadyLeader
+            ? request.Amount - oldPrice
+            : request.Amount;
+
+        if (amountToReserve <= 0)
+            return BadRequest("Новая ставка должна быть выше текущей.");
+
+        var reserved = await wallets.TryReserveAsync(userId, amountToReserve, ct);
         if (!reserved)
         {
             return BadRequest("Недостаточно средств на балансе для этой ставки.");
         }
 
         var now = clock.UtcNow;
-        var oldLeaderId = lot.LeaderUserId;
-        var oldPrice = lot.CurrentPrice;
 
         var bid = new Bid
         {
