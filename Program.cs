@@ -121,4 +121,19 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AuctionDbContext>();
+    try
+    {
+        db.Database.Migrate();
+        app.Logger.LogInformation("Миграции успешно применены.");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Ошибка при применении миграций!");
+        throw; // упадем, чтобы не запускаться с пустой БД
+    }
+}
+
 app.Run();
