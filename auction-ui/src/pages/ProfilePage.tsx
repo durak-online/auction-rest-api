@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { LotResponseDto } from '../types';
 import { LotCard } from '../components/LotCard';
+import { Link } from 'react-router-dom';
 
 const MAX_DB_DECIMAL = 9_999_999_999_999_999.99;
 
@@ -48,6 +49,12 @@ export function ProfilePage() {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <div>
+                <Link to="/" className="back-link">
+                    ← Ко всем лотам
+                </Link>
+            </div>
+
             <div className="card">
                 <h2>Мой профиль</h2>
                 <p className="muted">@{user.username}</p>

@@ -41,20 +41,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     useEffect(() => {
+        if (!user) return;
+
         let active = true;
 
-        if (user) {
-            api.getWallet()
-                .then(data => {
-                    if (active) setWallet(data);
-                })
-                .catch(err => {
-                    console.error('Не удалось загрузить кошелек при старте', err);
-                });
-        }
+        const load = async () => {
+            try {
+                const data = await api.getWallet();
+                if (active) setWallet(data);
+            } catch (err) {
+                console.error('Не удалось загрузить кошелек', err);
+            }
+        };
+
+        void load();
+        const interval = setInterval(() => void load(), 5000);
 
         return () => {
             active = false;
+            clearInterval(interval);
         };
     }, [user]);
 
