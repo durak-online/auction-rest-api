@@ -65,3 +65,8 @@ export interface WalletResponseDto {
 export interface DepositRequestDto {
     amount: number;
 }
+
+export interface BetResultDto {
+    betAmount: number;
+    payout: number;
+}

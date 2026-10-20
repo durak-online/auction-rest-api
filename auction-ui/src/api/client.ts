@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type {
     AuthRequestDto,
-    AuthResponse,
+    AuthResponse, BetResultDto,
     BidResponseDto,
     CreateLotDto,
     LotResponseDto,
@@ -78,4 +78,10 @@ export const api = {
 
     deposit: (amount: number) =>
         http.post<WalletResponseDto>('/wallet/deposit', { amount }).then((r) => r.data),
+
+    applyBetResult: (dto: BetResultDto) =>
+        http.post<BetResultDto>('/wallet/bet-result', dto).then(r => r.data),
+
+    bailout: () =>
+        http.post('/wallet/bailout').then(r => r.data),
 };

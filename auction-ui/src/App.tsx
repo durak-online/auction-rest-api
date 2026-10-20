@@ -4,6 +4,7 @@ import { LotDetailPage } from './pages/LotDetailPage';
 import { AuthPage } from './pages/AuthPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProfilePage } from './pages/ProfilePage';
+import { formatMoney } from './utils/format.ts';
 
 function Header() {
     const { user, wallet, logout } = useAuth();
@@ -24,8 +25,11 @@ function Header() {
                         {wallet && (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', fontSize: 13 }}>
                                 <span className="muted">Доступно:</span>
-                                <span style={{ fontWeight: 700, color: 'var(--green)' }}>
-                                    {wallet.availableBalance.toLocaleString('ru-RU')} ₽
+                                <span
+                                    style={{ fontWeight: 700, color: 'var(--green)', whiteSpace: 'nowrap' }}
+                                    title={`${wallet.availableBalance.toLocaleString('ru-RU')} ₽`}
+                                >
+                                    {formatMoney(wallet.availableBalance)}
                                 </span>
                             </div>
                         )}
@@ -61,7 +65,7 @@ export default function App() {
                         <Route path="/" element={<LotListPage />} />
                         <Route path="/lots/:id" element={<LotDetailPage />} />
                         <Route path="/auth" element={<AuthPage />} />
-                        <Route path="/profile" element={<ProfilePage />} /> 
+                        <Route path="/profile" element={<ProfilePage />} />
                     </Routes>
                 </main>
             </div>

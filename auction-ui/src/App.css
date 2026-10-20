@@ -147,14 +147,24 @@ button.ghost:hover:not(:disabled) { background: var(--border); }
 }
 
 .lot-stats {
-  display: flex;
-  gap: 32px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
-.stat { display: flex; flex-direction: column; gap: 4px; }
-.stat .value { font-size: 18px; font-weight: 600; }
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.stat .value {
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 /* Bid list */
 .bid-list {
@@ -285,3 +295,57 @@ button.ghost:hover:not(:disabled) { background: var(--border); }
 }
 
 .back-link:hover { color: var(--text); }
+
+.slot-machine {
+  background: linear-gradient(135deg, #1f2232 0%, #151724 100%);
+  border: 1px solid #3f4b6d;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+.slot-reels {
+  display: flex;
+  gap: 12px;
+  background: #0a0b10;
+  padding: 16px;
+  border-radius: 12px;
+  border: 2px solid #2a2f3d;
+  margin-bottom: 16px;
+  box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+}
+
+.slot-reel {
+  width: 70px;
+  height: 90px;
+  background: #fff;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  box-shadow: inset 0 4px 8px rgba(0,0,0,0.1);
+  transition: transform 0.1s;
+}
+
+.slot-reel.spinning {
+  animation: blur-spin 0.1s infinite linear;
+}
+
+@keyframes blur-spin {
+  0% { transform: translateY(0); filter: blur(0px); }
+  50% { transform: translateY(-5px); filter: blur(2px); }
+  100% { transform: translateY(0); filter: blur(0px); }
+}
+
+.slot-message-wrapper {
+  height: 40px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

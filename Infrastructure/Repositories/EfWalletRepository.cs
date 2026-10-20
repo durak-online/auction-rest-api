@@ -71,4 +71,15 @@ public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWal
                 .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance - amount)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
     }
+
+    public async Task ApplyBetResultAsync(Guid userId, decimal betAmount, decimal payout, CancellationToken ct)
+    {
+        var netChange = payout - betAmount;
+
+        await db.Wallets
+            .Where(w => w.UserId == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance + netChange)
+                .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
+    }
 }

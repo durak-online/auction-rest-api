@@ -54,6 +54,23 @@ public sealed class WalletController(
         return Ok(mapper.Map<WalletResponseDto>(updatedWallet));
     }
 
+    [HttpPost("bet-result")]
+    public async Task<IActionResult> ApplyBetResult([FromBody] BetResultRequestDto request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        await wallets.ApplyBetResultAsync(userId, request.BetAmount, request.Payout, ct);
+        return Ok();
+    }
+
+    [HttpPost("bailout")]
+    public async Task<IActionResult> Bailout(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        // Спонсорская помощь банкротам
+        await wallets.DepositAsync(userId, 1000m, ct);
+        return Ok();
+    }
+
     private Guid GetUserId()
     {
         var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier)
