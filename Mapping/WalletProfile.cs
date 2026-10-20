@@ -1,0 +1,17 @@
+﻿using AutoMapper;
+using Auction.Domain.Dtos;
+using Auction.Domain.Models;
+
+namespace Auction.Mapping;
+
+public sealed class WalletProfile : Profile
+{
+    public WalletProfile()
+    {
+        CreateMap<Wallet, WalletResponseDto>()
+            .ForCtorParam(nameof(WalletResponseDto.UserId), o => o.MapFrom(s => s.UserId))
+            .ForCtorParam(nameof(WalletResponseDto.AvailableBalance), o => o.MapFrom(s => s.AvailableBalance))
+            .ForCtorParam(nameof(WalletResponseDto.ReservedBalance), o => o.MapFrom(s => s.ReservedBalance))
+            .ForCtorParam(nameof(WalletResponseDto.TotalBalance), o => o.MapFrom(s => s.AvailableBalance + s.ReservedBalance));
+    }
+}

@@ -1,9 +1,8 @@
-﻿using Auction.Domain.Dtos;
+﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Dtos;
 using Auction.Domain.Models;
-using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -14,24 +13,35 @@ namespace Auction.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuctionDbContext db, IOptions<JwtOptions> jwtOptions) : ControllerBase
+public class AuthController(
+    IUserRepository users,
+    IWalletRepository wallets,
+    IOptions<JwtOptions> jwtOptions) : ControllerBase
 {
-    private readonly JwtOptions _jwtOptions = jwtOptions.Value;
+    private readonly JwtOptions jwtOptions = jwtOptions.Value;
+    private readonly IUserRepository users = users;
+    private readonly IWalletRepository wallets = wallets;
 
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct)
     {
-        if (await db.Users.AnyAsync(u => u.Username == request.Username, ct))
+        if (await users.ExistsAsync(request.Username, ct))
             return BadRequest("User already exists.");
 
         var user = new User
         {
+            Id = Guid.NewGuid(),
             Username = request.Username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password)
         };
 
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
+        await users.CreateAsync(user, ct);
+
+        await wallets.CreateAsync(new Wallet
+        {
+            UserId = user.Id,
+            AvailableBalance = 5000m
+        }, ct);
 
         return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username));
     }
@@ -39,7 +49,7 @@ public class AuthController(AuctionDbContext db, IOptions<JwtOptions> jwtOptions
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct)
     {
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Username == request.Username, ct);
+        var user = await users.GetByUsernameAsync(request.Username, ct);
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return Unauthorized("Invalid credentials.");
 
@@ -48,7 +58,7 @@ public class AuthController(AuctionDbContext db, IOptions<JwtOptions> jwtOptions
 
     private string GenerateToken(User user)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SecretKey));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
@@ -58,10 +68,10 @@ public class AuthController(AuctionDbContext db, IOptions<JwtOptions> jwtOptions
         };
 
         var token = new JwtSecurityToken(
-            issuer: _jwtOptions.Issuer,
-            audience: _jwtOptions.Audience,
+            issuer: jwtOptions.Issuer,
+            audience: jwtOptions.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(_jwtOptions.ExpirationHours),
+            expires: DateTime.UtcNow.AddHours(jwtOptions.ExpirationHours),
             signingCredentials: creds
         );
 

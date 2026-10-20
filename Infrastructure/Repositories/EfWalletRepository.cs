@@ -41,8 +41,10 @@ public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWal
         var rowsAffected = await db.Wallets
             .Where(w => w.UserId == userId && (w.AvailableBalance - w.ReservedBalance) >= amount)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance + amount)
-                .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
+                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance - amount) // Списываем из доступных
+                .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance + amount) // Добавляем в замороженные
+                .SetProperty(w => w.LastUpdated, clock.UtcNow),
+                ct);
 
         return rowsAffected > 0;
     }
@@ -55,6 +57,7 @@ public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWal
             .Where(w => w.UserId == userId && w.ReservedBalance >= amount)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance - amount)
+                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance + amount)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
     }
 
@@ -65,7 +68,6 @@ public sealed class EfWalletRepository(AuctionDbContext db, IClock clock) : IWal
         await db.Wallets
             .Where(w => w.UserId == userId && w.ReservedBalance >= amount)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance - amount)
                 .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance - amount)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
     }
