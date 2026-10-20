@@ -5,7 +5,7 @@ import type {
     BidResponseDto,
     CreateLotDto,
     LotResponseDto,
-    PlaceBidRequestDto,
+    PlaceBidRequestDto, WalletResponseDto,
 } from '../types';
 
 const baseURL = import.meta.env.VITE_API_URL || '/api';
@@ -72,4 +72,10 @@ export const api = {
 
     getBids: (lotId: string) =>
         http.get<BidResponseDto[]>(`/lots/${lotId}/bids`).then((r) => r.data),
+
+    getWallet: () =>
+        http.get<WalletResponseDto>('/wallet').then((r) => r.data),
+
+    deposit: (amount: number) =>
+        http.post<WalletResponseDto>('/wallet/deposit', { amount }).then((r) => r.data),
 };

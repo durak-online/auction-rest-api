@@ -54,3 +54,14 @@ export interface AuthRequestDto {
     username: string;
     password: string;
 }
+
+export interface WalletResponseDto {
+    userId: string;
+    availableBalance: number;
+    reservedBalance: number;
+    totalBalance: number;
+}
+
+export interface DepositRequestDto {
+    amount: number;
+}

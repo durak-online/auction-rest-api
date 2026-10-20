@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProfilePage } from './pages/ProfilePage';
 
 function Header() {
-    const { user, logout } = useAuth();
+    const { user, wallet, logout } = useAuth();
     const navigate = useNavigate();
 
     return (
@@ -20,8 +20,16 @@ function Header() {
 
             <div>
                 {user ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        {/* ЛИЧНЫЙ КАБИНЕТ ТЕПЕРЬ КНОПКА */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                        {wallet && (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', fontSize: 13 }}>
+                                <span className="muted">Доступно:</span>
+                                <span style={{ fontWeight: 700, color: 'var(--green)' }}>
+                                    {wallet.availableBalance.toLocaleString('ru-RU')} ₽
+                                </span>
+                            </div>
+                        )}
+
                         <button
                             className="ghost"
                             onClick={() => navigate('/profile')}

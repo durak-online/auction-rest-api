@@ -16,7 +16,7 @@ export function BidForm({ lot, onBidPlaced }: Props) {
     const [error, setError] = useState<string | null>(null);
     const [lastResult, setLastResult] = useState<BidResponseDto | null>(null);
 
-    const { user } = useAuth();
+    const { user, wallet, refreshWallet } = useAuth();
     const navigate = useNavigate();
 
     // Сбрасываем старые сообщения, если юзер начал менять сумму
@@ -34,6 +34,7 @@ export function BidForm({ lot, onBidPlaced }: Props) {
             const bid = await api.placeBid(lot.id, { amount });
             setLastResult(bid);
             onBidPlaced(bid);
+            await refreshWallet();
         } catch (err) {
             setError((err as Error).message);
         } finally {
@@ -42,9 +43,10 @@ export function BidForm({ lot, onBidPlaced }: Props) {
     }
 
     const isFinished = lot.status !== LotStatus.Active;
-    
     const isCreator = user?.userId === lot.creatorUserId;
-    const disabled = isFinished || !user || isCreator;
+    const notEnoughMoney = wallet ? amount > wallet.availableBalance : false;
+
+    const disabled = isFinished || !user || isCreator || notEnoughMoney;
 
     return (
         <form
@@ -93,6 +95,12 @@ export function BidForm({ lot, onBidPlaced }: Props) {
                     {lastResult.status === BidStatus.Accepted
                         ? '✅ Ставка успешно принята!'
                         : '❌ Ставка отклонена (кто-то успел быстрее или сумма мала)'}
+                </div>
+            )}
+
+            {notEnoughMoney && !error && (
+                <div className="error" style={{ background: 'rgba(255,193,7,0.1)', color: 'var(--yellow)' }}>
+                    ⚠️ Недостаточно средств. У вас доступно: {wallet?.availableBalance.toLocaleString('ru-RU')} ₽
                 </div>
             )}
 
