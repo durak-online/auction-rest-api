@@ -8,6 +8,7 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
     public DbSet<Lot> Lots => Set<Lot>();
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Wallet> Wallets => Set<Wallet>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,24 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Wallet>(b =>
+        {
+            b.HasKey(w => w.UserId);
+
+            b.HasOne<User>()
+                .WithOne()
+                .HasForeignKey<Wallet>(w => w.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.Property(w => w.AvailableBalance).HasColumnType("numeric(18,2)");
+            b.Property(w => w.ReservedBalance).HasColumnType("numeric(18,2)");
+
+            b.ToTable(t => {
+                t.HasCheckConstraint("CK_Wallet_Available_Positive", "\"AvailableBalance\" >= 0");
+                t.HasCheckConstraint("CK_Wallet_Reserved_Positive", "\"ReservedBalance\" >= 0");
+            });
         });
     }
 }

@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Auction.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Auction.Infrastructure.Repositories;
 
 namespace Auction.Tests.Infrastructure;
 
@@ -18,7 +19,7 @@ public sealed class LotRepositoryTests
 
     private DbContextOptions<AuctionDbContext> dbOptions = null!;
     private AuctionDbContext db = null!;
-    private ILotRepository lotRepo = null!;
+    private EfLotRepository lotRepo = null!;
     private FakeClock clock = null!;
 
     [SetUp]

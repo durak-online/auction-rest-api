@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer; 
 using Microsoft.IdentityModel.Tokens; 
 using System.Text;
+using Auction.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +52,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<ILotRepository, EfLotRepository>();
 builder.Services.AddScoped<IBidRepository, EfBidRepository>();
+builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
 builder.Services.AddScoped<ExpiredLotsProcessor>();
 
 

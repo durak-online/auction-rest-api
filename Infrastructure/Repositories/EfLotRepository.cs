@@ -2,7 +2,7 @@
 using Auction.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace Auction.Infrastructure;
+namespace Auction.Infrastructure.Repositories;
 
 public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<EfLotRepository> logger) : ILotRepository
 {

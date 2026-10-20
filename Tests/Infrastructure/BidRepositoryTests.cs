@@ -1,5 +1,7 @@
-﻿using Auction.Domain.Models;
+﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Models;
 using Auction.Infrastructure;
+using Auction.Infrastructure.Repositories;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
@@ -11,7 +13,7 @@ public sealed class BidRepositoryTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private AuctionDbContext db = null!;
-    private EfBidRepository bidRepo = null!;
+    private IBidRepository bidRepo = null!;
     private User testUser = null!;
 
     [SetUp]

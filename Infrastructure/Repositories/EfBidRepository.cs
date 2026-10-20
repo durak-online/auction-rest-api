@@ -2,7 +2,7 @@
 using Auction.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace Auction.Infrastructure;
+namespace Auction.Infrastructure.Repositories;
 
 public sealed class EfBidRepository(AuctionDbContext db) : IBidRepository
 {

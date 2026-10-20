@@ -1,9 +1,12 @@
-﻿using Auction.Domain.Models;
+﻿using Auction.Domain.Abstractions;
+using Auction.Domain.Models;
 using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
+using Auction.Infrastructure.Repositories;
 using Auction.Infrastructure.Workers;
 using Auction.Tests.Fixtures;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
@@ -17,15 +20,22 @@ public sealed class ExpiredLotsProcessorTests
     private const string Owner = "worker-A";
     private const string OtherOwner = "worker-B";
 
-    private InMemoryLotRepository lotRepo = null!;
+    private DbContextOptions<AuctionDbContext> dbOptions = null!;
+    private AuctionDbContext db = null!;
+    private EfLotRepository lotRepo = null!;
     private FakeClock clock = null!;
     private ExpiredLotsProcessor sut = null!;
 
     [SetUp]
     public void SetUp()
     {
+        dbOptions = new DbContextOptionsBuilder<AuctionDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Уникальная БД для каждого теста
+            .Options;
+
+        db = new AuctionDbContext(dbOptions);
         clock = new FakeClock();
-        lotRepo = new InMemoryLotRepository(clock);
+        lotRepo = new EfLotRepository(db, clock, NullLogger<EfLotRepository>.Instance);
 
         var options = Options.Create(new ExpiredLotsWorkerOptions
         {
