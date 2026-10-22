@@ -53,7 +53,7 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<ILotRepository, EfLotRepository>();
 builder.Services.AddScoped<IBidRepository, EfBidRepository>();
 builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IUserRepository, EfUserRepository>();
 builder.Services.AddScoped<ExpiredLotsProcessor>();
 
 

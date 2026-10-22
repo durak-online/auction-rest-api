@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Auction.Infrastructure.Repositories;
 
-public sealed class UserRepository(AuctionDbContext db) : IUserRepository
+public sealed class EfUserRepository(AuctionDbContext db) : IUserRepository
 {
     public Task<User?> GetByUsernameAsync(string username, CancellationToken ct)
     {
