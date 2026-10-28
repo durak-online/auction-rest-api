@@ -9,4 +9,4 @@ public record LoginRequest(
     [Required] string Username, 
     [Required] string Password);
     
-public record AuthResponse(string Token, Guid UserId, string Username);
+public record AuthResponse(string Token, Guid UserId, string Username, string Role, bool IsBanned);

@@ -1,23 +1,25 @@
-import { Link } from 'react-router-dom';
-import { LotStatus, type LotResponseDto } from '../types';
-import { Timer } from './Timer';
+import {Link} from 'react-router-dom';
+import {type LotResponseDto, LotStatus} from '../types';
+import {Timer} from './Timer';
 
 interface Props {
     lot: LotResponseDto;
 }
 
-export function LotCard({ lot }: Props) {
-    const isFinished = lot.status !== LotStatus.Active;
+export function LotCard({lot}: Props) {
+    // Точно определяем текущий статус
+    const isFinished = lot.status === LotStatus.Finished;
+    const isCancelled = lot.status === LotStatus.Cancelled;
+    const isInactive = isFinished || isCancelled;
 
     return (
-        <Link to={`/lots/${lot.id}`} className={`lot-card ${isFinished ? 'finished' : ''}`}>
+        <Link to={`/lots/${lot.id}`} className={`lot-card ${isInactive ? 'finished' : ''}`}>
             <div className="lot-card-header">
                 <h3>{lot.title}</h3>
-                {isFinished ? (
-                    <span className="badge gray">завершён</span>
-                ) : (
-                    <Timer endsAt={lot.endsAt} />
-                )}
+                
+                {isFinished && <span className="badge gray">завершён</span>}
+                {isCancelled && <span className="badge red">отменён</span>}
+                {!isInactive && <Timer endsAt={lot.endsAt}/>}
             </div>
 
             <div className="lot-card-body">
@@ -27,7 +29,7 @@ export function LotCard({ lot }: Props) {
                 </div>
                 <div>
                     <span className="muted">Лидер</span>
-                    <span className="mono" style={{ color: lot.leaderUsername ? 'var(--accent)' : 'inherit' }}>
+                    <span className="mono" style={{color: lot.leaderUsername ? 'var(--accent)' : 'inherit'}}>
                         {lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
                     </span>
                 </div>

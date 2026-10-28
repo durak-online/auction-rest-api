@@ -3,7 +3,8 @@
 public enum LotStatus
 {
     Active,
-    Finished
+    Finished,
+    Cancelled,
 }
 
 public class Lot

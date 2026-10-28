@@ -48,6 +48,8 @@ export interface AuthResponse {
     token: string;
     userId: string;
     username: string;
+    role: string;
+    isBanned: boolean;
 }
 
 export interface AuthRequestDto {
@@ -69,4 +71,12 @@ export interface DepositRequestDto {
 export interface BetResultDto {
     betAmount: number;
     payout: number;
+}
+
+export interface UserResponseDto {
+    id: string;
+    username: string;
+    role: string;
+    isBanned: boolean;
+    createdAt: string;
 }

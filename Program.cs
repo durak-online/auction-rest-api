@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer; 
 using Microsoft.IdentityModel.Tokens; 
 using System.Text;
+using Auction.Domain.Models;
 using Auction.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -136,6 +137,31 @@ using (var scope = app.Services.CreateScope())
     {
         app.Logger.LogError(ex, "Ошибка при применении миграций!");
         throw; // упадем, чтобы не запускаться с пустой БД
+    }
+
+    // Да, здесь, вопросы? (я не знаю где ещё это делать)
+    try
+    {
+        var adminExists = db.Users.Any(u => u.Username == "admin");
+        if (!adminExists)
+        {
+            var adminId = Guid.NewGuid();
+            db.Users.Add(new User
+            {
+                Id = adminId,
+                Username = "admin",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
+                Role = "Admin"
+            });
+            db.Wallets.Add(new Wallet { UserId = adminId, AvailableBalance = 1000000m });
+
+            db.SaveChanges();
+            app.Logger.LogInformation("Успешно создан базовый аккаунт администратора (admin / admin123)");
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Не удалось создать админа");
     }
 }
 

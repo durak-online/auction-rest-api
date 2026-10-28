@@ -1,18 +1,21 @@
 import axios from 'axios';
 import type {
     AuthRequestDto,
-    AuthResponse, BetResultDto,
+    AuthResponse,
+    BetResultDto,
     BidResponseDto,
     CreateLotDto,
     LotResponseDto,
-    PlaceBidRequestDto, WalletResponseDto,
+    PlaceBidRequestDto,
+    UserResponseDto,
+    WalletResponseDto,
 } from '../types';
 
 const baseURL = import.meta.env.VITE_API_URL || '/api';
 
 const http = axios.create({
     baseURL,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {'Content-Type': 'application/json'},
 });
 
 //токены во все запросы
@@ -28,16 +31,16 @@ http.interceptors.response.use(
     (r) => r,
     (error) => {
         const originalRequestUrl = error.config?.url || '';
-        
+
         if (error.response?.status === 401 && !originalRequestUrl.includes('/auth/login')) {
             localStorage.removeItem('jwt_token');
             localStorage.removeItem('user_info');
-            
+
             window.dispatchEvent(new Event('auth:unauthorized'));
 
             return Promise.reject(new Error('Cессия недействительна. Пожалуйста, авторизуйтесь или зарегистрируйтесь'));
         }
-        
+
         const message =
             error.response?.data?.title ??
             error.response?.data ??
@@ -54,7 +57,7 @@ export const api = {
 
     register: (dto: AuthRequestDto) =>
         http.post<AuthResponse>('/auth/register', dto).then((r) => r.data),
-    
+
     createLot: (dto: CreateLotDto) =>
         http.post<LotResponseDto>('/lots', dto).then((r) => r.data),
 
@@ -66,7 +69,7 @@ export const api = {
 
     getWonLots: () =>
         http.get<LotResponseDto[]>('/lots/won').then((r) => r.data),
-    
+
     placeBid: (lotId: string, dto: PlaceBidRequestDto) =>
         http.post<BidResponseDto>(`/lots/${lotId}/bid`, dto).then((r) => r.data),
 
@@ -77,11 +80,21 @@ export const api = {
         http.get<WalletResponseDto>('/wallet').then((r) => r.data),
 
     deposit: (amount: number) =>
-        http.post<WalletResponseDto>('/wallet/deposit', { amount }).then((r) => r.data),
+        http.post<WalletResponseDto>('/wallet/deposit', {amount}).then((r) => r.data),
 
     applyBetResult: (dto: BetResultDto) =>
         http.post<BetResultDto>('/wallet/bet-result', dto).then(r => r.data),
 
     bailout: () =>
         http.post('/wallet/bailout').then(r => r.data),
+
+    // ---- ADMIN ----
+    getUsers: () =>
+        http.get<UserResponseDto[]>('/admin/users').then(r => r.data),
+    
+    toggleBan: (userId: string) =>
+        http.post<{ isBanned: boolean }>(`/admin/users/${userId}/toggle-ban`).then(r => r.data),
+    
+    cancelLot: (lotId: string) =>
+        http.post(`/admin/lots/${lotId}/cancel`).then(r => r.data),
 };

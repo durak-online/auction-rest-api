@@ -43,7 +43,7 @@ public class AuthController(
             AvailableBalance = 5000m
         }, ct);
 
-        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username));
+        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username, user.Role, user.IsBanned));
     }
 
     [HttpPost("login")]
@@ -51,9 +51,12 @@ public class AuthController(
     {
         var user = await users.GetByUsernameAsync(request.Username, ct);
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-            return Unauthorized("Invalid credentials.");
+            return Unauthorized("Неверное имя пользователя или пароль.");
 
-        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username));
+        if (user.IsBanned)
+            return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт ЗАБЛОКИРОВАН администратором");
+        
+        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username,  user.Role, user.IsBanned));
     }
 
     private string GenerateToken(User user)
@@ -64,7 +67,8 @@ public class AuthController(
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.UniqueName, user.Username)
+            new Claim(JwtRegisteredClaimNames.UniqueName, user.Username),
+            new Claim(ClaimTypes.Role, user.Role)
         };
 
         var token = new JwtSecurityToken(

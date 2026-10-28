@@ -21,4 +21,20 @@ public sealed class EfUserRepository(AuctionDbContext db) : IUserRepository
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
     }
+
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken ct)
+    {
+        return db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
+
+    public async Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct)
+    {
+        return await db.Users.OrderByDescending(u => u.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task UpdateBanStatusAsync(Guid userId, bool isBanned, CancellationToken ct)
+    {
+        await db.Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBanned, isBanned), ct);
+    }
 }

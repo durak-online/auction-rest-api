@@ -5,11 +5,13 @@ import { BidForm } from '../components/BidForm';
 import { BidList } from '../components/BidList';
 import { Timer } from '../components/Timer';
 import { LotStatus, type BidResponseDto, type LotResponseDto } from '../types';
+import { useAuth } from '../context/AuthContext';
 
 const POLL_INTERVAL_MS = 3000;
 
 export function LotDetailPage() {
     const { id } = useParams<{ id: string }>();
+    const { user, refreshWallet } = useAuth();
     const lotId = id!;
 
     const [lot, setLot] = useState<LotResponseDto | null>(null);
@@ -43,6 +45,17 @@ export function LotDetailPage() {
         };
     }, [lotId, refreshKey]);
 
+    const handleCancel = async () => {
+        if (!confirm('Вы уверены, что хотите отменить лот? Деньги будут возвращены лидеру.')) return;
+        try {
+            await api.cancelLot(lotId);
+            reload();
+            await refreshWallet();
+        } catch (e) {
+            alert((e as Error).message);
+        }
+    };
+    
     return (
         <div className="lot-view">
             <Link to="/" className="back-link">← Все лоты</Link>
@@ -55,7 +68,14 @@ export function LotDetailPage() {
                     <div className="card">
                         <div className="lot-header">
                             <h2>{lot.title}</h2>
-                            <Timer endsAt={lot.endsAt} onExpire={reload} />
+                            <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                                {user?.role === 'Admin' && lot.status === LotStatus.Active && (
+                                    <button className="ghost" style={{ color: 'var(--red)', borderColor: 'var(--red)' }} onClick={handleCancel}>
+                                        Отменить торги (Админ)
+                                    </button>
+                                )}
+                                <Timer endsAt={lot.endsAt} onExpire={reload} />
+                            </div>
                         </div>
 
                         <div className="lot-stats">

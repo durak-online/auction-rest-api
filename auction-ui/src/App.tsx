@@ -5,6 +5,7 @@ import { AuthPage } from './pages/AuthPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProfilePage } from './pages/ProfilePage';
 import { formatMoney } from './utils/format.ts';
+import { AdminPage } from './pages/AdminPage';
 
 function Header() {
     const { user, wallet, logout } = useAuth();
@@ -34,6 +35,12 @@ function Header() {
                             </div>
                         )}
 
+                        {user?.role === 'Admin' && (
+                            <button className="ghost" onClick={() => navigate('/admin')} style={{ color: 'var(--yellow)', borderColor: 'var(--yellow)' }}>
+                                ⚙️ Админ
+                            </button>
+                        )}
+                        
                         <button
                             className="ghost"
                             onClick={() => navigate('/profile')}
@@ -66,6 +73,7 @@ export default function App() {
                         <Route path="/lots/:id" element={<LotDetailPage />} />
                         <Route path="/auth" element={<AuthPage />} />
                         <Route path="/profile" element={<ProfilePage />} />
+                        <Route path="/admin" element={<AdminPage />} />
                     </Routes>
                 </main>
             </div>

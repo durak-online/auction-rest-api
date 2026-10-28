@@ -36,6 +36,10 @@ public sealed class LotsController(
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
         
+        var user = await HttpContext.RequestServices.GetRequiredService<IUserRepository>().GetByIdAsync(userId, ct);
+        if (user == null || user.IsBanned)
+            return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт заблокирован. Создание лотов недоступно");
+        
         var now = clock.UtcNow;
         var lot = new Lot
         {
@@ -91,6 +95,10 @@ public sealed class LotsController(
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
+        
+        var user = await HttpContext.RequestServices.GetRequiredService<IUserRepository>().GetByIdAsync(userId, ct);
+        if (user == null || user.IsBanned)
+            return StatusCode(StatusCodes.Status403Forbidden, "Аккаунт заблокирован или удалён");
         
         var lot = await lots.GetByIdAsync(id, ct);
         if (lot is null)
