@@ -11,4 +11,6 @@ public interface IWalletRepository
     Task ReleaseReservedAsync(Guid userId, decimal amount, CancellationToken ct);
     Task CommitReservedAsync(Guid userId, decimal amount, CancellationToken ct);
     Task ApplyBetResultAsync(Guid userId, decimal betAmount, decimal payout, CancellationToken ct);
+    Task WithdrawAsync(Guid userId, decimal amount, CancellationToken ct);
+    
 }

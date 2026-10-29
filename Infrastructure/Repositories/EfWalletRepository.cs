@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Auction.Infrastructure.Repositories;
 
 public sealed class EfWalletRepository(
-    AuctionDbContext db, 
+    AuctionDbContext db,
     IClock clock,
     ILogger<EfWalletRepository> logger) : IWalletRepository
 {
@@ -27,7 +27,7 @@ public sealed class EfWalletRepository(
 
     public async Task DepositAsync(Guid userId, decimal amount, CancellationToken ct)
     {
-        if (amount <= 0) 
+        if (amount <= 0)
             throw new ArgumentException($"Deposit amount must be positive, got {amount}");
 
         await db.Wallets
@@ -39,7 +39,7 @@ public sealed class EfWalletRepository(
 
     public async Task<bool> TryReserveAsync(Guid userId, decimal amount, CancellationToken ct)
     {
-        if (amount <= 0) 
+        if (amount <= 0)
             throw new ArgumentException($"Deposit amount must be positive, got {amount}");
 
         var walletBefore = await db.Wallets.AsNoTracking().FirstOrDefaultAsync(w => w.UserId == userId, ct);
@@ -99,6 +99,18 @@ public sealed class EfWalletRepository(
             .Where(w => w.UserId == userId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance + netChange)
+                .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
+    }
+
+    public async Task WithdrawAsync(Guid userId, decimal amount, CancellationToken ct)
+    {
+        if (amount <= 0)
+            throw new ArgumentException($"Withdraw amount must be positive, got {amount}");
+
+        await db.Wallets
+            .Where(w => w.UserId == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance - amount)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
     }
 }

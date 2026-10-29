@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client';
-import { BidForm } from '../components/BidForm';
-import { BidList } from '../components/BidList';
-import { Timer } from '../components/Timer';
-import { LotStatus, type BidResponseDto, type LotResponseDto } from '../types';
-import { useAuth } from '../context/AuthContext';
+import {useCallback, useEffect, useState} from 'react';
+import {Link, useParams} from 'react-router-dom';
+import {api} from '../api/client';
+import {BidForm} from '../components/BidForm';
+import {BidList} from '../components/BidList';
+import {Timer} from '../components/Timer';
+import {type BidResponseDto, type LotResponseDto, LotStatus} from '../types';
+import {useAuth} from '../context/AuthContext';
 
 const POLL_INTERVAL_MS = 3000;
 
 export function LotDetailPage() {
-    const { id } = useParams<{ id: string }>();
-    const { user, refreshWallet } = useAuth();
+    const {id} = useParams<{ id: string }>();
+    const {user, refreshWallet} = useAuth();
     const lotId = id!;
 
     const [lot, setLot] = useState<LotResponseDto | null>(null);
@@ -46,7 +46,7 @@ export function LotDetailPage() {
     }, [lotId, refreshKey]);
 
     const handleCancel = async () => {
-        if (!confirm('Вы уверены, что хотите отменить лот? Деньги будут возвращены лидеру.')) return;
+        if (!confirm('Вы уверены? Если лот активен — ставки разморозятся. Если завершён — деньги вернутся покупателю, а у продавца спишутся.')) return;
         try {
             await api.cancelLot(lotId);
             reload();
@@ -55,7 +55,7 @@ export function LotDetailPage() {
             alert((e as Error).message);
         }
     };
-    
+
     return (
         <div className="lot-view">
             <Link to="/" className="back-link">← Все лоты</Link>
@@ -68,13 +68,14 @@ export function LotDetailPage() {
                     <div className="card">
                         <div className="lot-header">
                             <h2>{lot.title}</h2>
-                            <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-                                {user?.role === 'Admin' && lot.status === LotStatus.Active && (
-                                    <button className="ghost" style={{ color: 'var(--red)', borderColor: 'var(--red)' }} onClick={handleCancel}>
+                            <div style={{display: 'flex', gap: 16, alignItems: 'center'}}>
+                                {user?.role === 'Admin' && lot.status !== LotStatus.Cancelled && (
+                                    <button className="ghost" style={{color: 'var(--red)', borderColor: 'var(--red)'}}
+                                            onClick={handleCancel}>
                                         Отменить торги (Админ)
                                     </button>
                                 )}
-                                <Timer endsAt={lot.endsAt} onExpire={reload} />
+                                <Timer endsAt={lot.endsAt} onExpire={reload}/>
                             </div>
                         </div>
 
@@ -89,16 +90,16 @@ export function LotDetailPage() {
                             />
                             <Stat
                                 label="Статус"
-                                value={lot.status === LotStatus.Active ? 'Активен' : 'Завершён'}
+                                value={lot.status === LotStatus.Active ? 'Активен' : lot.status === LotStatus.Finished ? 'Завершён' : 'Отменён ❌'}
                             />
                         </div>
                     </div>
 
                     <div className="grid">
-                        <BidForm lot={lot} onBidPlaced={reload} />
+                        <BidForm lot={lot} onBidPlaced={reload}/>
                         <div className="card">
                             <h3>История ставок ({bids.length})</h3>
-                            <BidList bids={bids} />
+                            <BidList bids={bids}/>
                         </div>
                     </div>
                 </>
@@ -107,7 +108,7 @@ export function LotDetailPage() {
     );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({label, value}: { label: string; value: string }) {
     return (
         <div className="stat">
             <span className="muted">{label}</span>

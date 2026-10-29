@@ -39,27 +39,51 @@ public class AdminController(
     }
 
     [HttpPost("lots/{id:guid}/cancel")]
-    [Transactional] // транзакция, т.к. возвращаем деньги
+    [Transactional] 
     public async Task<IActionResult> CancelLot(Guid id, CancellationToken ct)
     {
         var lot = await lots.GetByIdAsync(id, ct);
         if (lot == null) return NotFound("Лот не найден");
-        if (lot.Status != LotStatus.Active) return BadRequest("Отменить можно только активный лот");
-        
-        if (lot.LeaderUserId.HasValue)
+        if (lot.Status == LotStatus.Cancelled) return BadRequest("Лот уже отменен");
+
+        if (lot.Status == LotStatus.Active)
         {
-            await wallets.ReleaseReservedAsync(lot.LeaderUserId.Value, lot.CurrentPrice, ct);
-            logger.LogInformation("Admin cancelled lot {LotId}. Refunded {Amount} to user {UserId}",
-                lot.Id, lot.CurrentPrice, lot.LeaderUserId.Value);
+            if (lot.LeaderUserId.HasValue)
+            {
+                await wallets.ReleaseReservedAsync(lot.LeaderUserId.Value, lot.CurrentPrice, ct);
+                logger.LogInformation("Admin cancelled active lot {LotId}. Released {Amount} for user {UserId}", 
+                    lot.Id, lot.CurrentPrice, lot.LeaderUserId.Value);
+            }
+        }
+        else if (lot.Status == LotStatus.Finished)
+        {
+            if (lot.LeaderUserId.HasValue)
+            {
+                await wallets.DepositAsync(lot.LeaderUserId.Value, lot.CurrentPrice, ct);
+                
+                var sellerWallet = await wallets.GetByUserIdAsync(lot.CreatorUserId, ct);
+                if (sellerWallet != null)
+                {
+                    //не больше, чем есть (остаток за наш счёт)
+                    var amountToDeduct = Math.Min(sellerWallet.AvailableBalance, lot.CurrentPrice);
+                    if (amountToDeduct > 0)
+                    {
+                        await wallets.WithdrawAsync(lot.CreatorUserId, amountToDeduct, ct);
+                    }
+                    var systemLoss = lot.CurrentPrice - amountToDeduct;
+                    logger.LogInformation("Admin cancelled finished lot {LotId}. Buyer refunded {Price}. Seller deducted {Deducted}. System covered loss: {Loss}", 
+                        lot.Id, lot.CurrentPrice, amountToDeduct, systemLoss);
+                }
+            }
         }
         
         var db = HttpContext.RequestServices.GetRequiredService<AuctionDbContext>();
         lot.Status = LotStatus.Cancelled;
         lot.LastUpdated = DateTimeOffset.UtcNow;
-        lot.LeaderUserId = null; // лидера нет и не будет, всё отменилось
-
+        lot.LeaderUserId = null; //чтобы лот пропал из ЛК покупателя
+        
         await db.SaveChangesAsync(ct);
-
+        
         return Ok();
     }
 }
