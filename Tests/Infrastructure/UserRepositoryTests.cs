@@ -78,4 +78,20 @@ public sealed class UserRepositoryTests
         var result = await userRepo.GetByUsernameAsync("unknown", Ct);
         result.Should().BeNull();
     }
+    
+    [Test]
+    public async Task GetAllAsync_ReturnsAllUsersOrderedByDateDesc()
+    {
+        var user1 = new User { Id = Guid.NewGuid(), Username = "old_user", CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10) };
+        var user2 = new User { Id = Guid.NewGuid(), Username = "new_user", CreatedAt = DateTimeOffset.UtcNow };
+
+        await userRepo.CreateAsync(user1, Ct);
+        await userRepo.CreateAsync(user2, Ct);
+
+        var users = await userRepo.GetAllAsync(Ct);
+        
+        users.Should().HaveCount(2);
+        users[0].Id.Should().Be(user2.Id); 
+        users[1].Id.Should().Be(user1.Id);
+    }
 }

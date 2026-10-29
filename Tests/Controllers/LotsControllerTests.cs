@@ -57,9 +57,23 @@ public sealed class LotsControllerTests
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
         
+        var mockUserRepo = new Mock<IUserRepository>();
+        mockUserRepo
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { Id = userId, IsBanned = false });
+        
+        var serviceProvider = new Mock<IServiceProvider>();
+        serviceProvider
+            .Setup(x => x.GetService(typeof(IUserRepository)))
+            .Returns(mockUserRepo.Object);
+        
         lotsController.ControllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext { User = principal }
+            HttpContext = new DefaultHttpContext 
+            { 
+                User = principal,
+                RequestServices = serviceProvider.Object
+            }
         };
     }
 
