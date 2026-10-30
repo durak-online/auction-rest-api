@@ -18,7 +18,8 @@ public sealed class LotsController(
     IBidRepository bids, 
     IClock clock,
     ILogger<LotsController> logger,
-    IWalletRepository wallets) : ControllerBase
+    IWalletRepository wallets,
+    IUserRepository users) : ControllerBase
 {
     private readonly IMapper mapper = mapper;
     private readonly ILotRepository lots = lots;
@@ -36,7 +37,7 @@ public sealed class LotsController(
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
         
-        var user = await HttpContext.RequestServices.GetRequiredService<IUserRepository>().GetByIdAsync(userId, ct);
+        var user = await users.GetByIdAsync(userId, ct);
         if (user == null || user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт заблокирован. Создание лотов недоступно");
         
@@ -96,7 +97,7 @@ public sealed class LotsController(
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
         
-        var user = await HttpContext.RequestServices.GetRequiredService<IUserRepository>().GetByIdAsync(userId, ct);
+        var user = await users.GetByIdAsync(userId, ct);
         if (user == null || user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Аккаунт заблокирован или удалён");
         

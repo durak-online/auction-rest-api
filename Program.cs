@@ -151,7 +151,7 @@ using (var scope = app.Services.CreateScope())
                 Id = adminId,
                 Username = "admin",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
-                Role = "Admin"
+                Role = Role.Admin
             });
             db.Wallets.Add(new Wallet { UserId = adminId, AvailableBalance = 1000000m });
 

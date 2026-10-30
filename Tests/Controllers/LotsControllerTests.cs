@@ -29,6 +29,7 @@ public sealed class LotsControllerTests
     private FakeClock clock = null!;
     private IMapper mapper = null!;
     private LotsController lotsController = null!;
+    private Mock<IUserRepository> userRepo = null!;
 
     [SetUp]
     public void SetUp()
@@ -36,6 +37,7 @@ public sealed class LotsControllerTests
         lotRepo = new Mock<ILotRepository>(MockBehavior.Strict);
         bidRepo = new Mock<IBidRepository>(MockBehavior.Strict);
         walletRepo = new Mock<IWalletRepository>(MockBehavior.Strict);
+        userRepo = new Mock<IUserRepository>(MockBehavior.Strict);
         clock = new FakeClock();
 
         var config = new MapperConfiguration(cfg =>
@@ -46,7 +48,7 @@ public sealed class LotsControllerTests
         config.AssertConfigurationIsValid();
         mapper = config.CreateMapper();
 
-        lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock, NullLogger<LotsController>.Instance, walletRepo.Object);
+        lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock, NullLogger<LotsController>.Instance, walletRepo.Object, userRepo.Object);
         
         SetUser(DefaultUserId);
     }
@@ -57,23 +59,12 @@ public sealed class LotsControllerTests
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
         
-        var mockUserRepo = new Mock<IUserRepository>();
-        mockUserRepo
-            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        userRepo.Setup(x => x.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new User { Id = userId, IsBanned = false });
-        
-        var serviceProvider = new Mock<IServiceProvider>();
-        serviceProvider
-            .Setup(x => x.GetService(typeof(IUserRepository)))
-            .Returns(mockUserRepo.Object);
-        
+
         lotsController.ControllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext 
-            { 
-                User = principal,
-                RequestServices = serviceProvider.Object
-            }
+            HttpContext = new DefaultHttpContext { User = principal }
         };
     }
 

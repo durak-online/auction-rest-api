@@ -107,7 +107,7 @@ public sealed class AdminControllerTests
     [Test]
     public async Task ToggleBan_ValidUser_TogglesAndReturnsOk()
     {
-        var user = new User { Id = Guid.NewGuid(), Role = "User", IsBanned = false };
+        var user = new User { Id = Guid.NewGuid(), Role = Role.User, IsBanned = false };
         userRepo.Setup(x => x.GetByIdAsync(user.Id, Ct)).ReturnsAsync(user);
         userRepo.Setup(x => x.UpdateBanStatusAsync(user.Id, true, Ct)).Returns(Task.CompletedTask);
 
@@ -133,7 +133,7 @@ public sealed class AdminControllerTests
     [Test]
     public async Task ToggleBan_TargetIsAdmin_ReturnsBadRequest()
     {
-        var adminUser = new User { Id = Guid.NewGuid(), Role = "Admin" };
+        var adminUser = new User { Id = Guid.NewGuid(), Role = Role.Admin };
         userRepo.Setup(x => x.GetByIdAsync(adminUser.Id, Ct)).ReturnsAsync(adminUser);
 
         var action = await sut.ToggleBan(adminUser.Id, Ct);

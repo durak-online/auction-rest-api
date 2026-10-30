@@ -12,9 +12,11 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<User>()
-            .HasIndex(u => u.Username)
-            .IsUnique();
+        modelBuilder.Entity<User>(b => 
+        {
+            b.HasIndex(u => u.Username).IsUnique();
+            b.Property(u => u.Role).HasConversion<string>(); 
+        });
 
         modelBuilder.Entity<Lot>(b =>
         {

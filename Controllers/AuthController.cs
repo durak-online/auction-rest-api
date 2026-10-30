@@ -43,7 +43,7 @@ public class AuthController(
             AvailableBalance = 5000m
         }, ct);
 
-        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username, user.Role, user.IsBanned));
+        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username, user.Role.ToString(), user.IsBanned));
     }
 
     [HttpPost("login")]
@@ -56,7 +56,7 @@ public class AuthController(
         if (user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт ЗАБЛОКИРОВАН администратором");
         
-        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username,  user.Role, user.IsBanned));
+        return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username, user.Role.ToString(), user.IsBanned));
     }
 
     private string GenerateToken(User user)
@@ -68,7 +68,7 @@ public class AuthController(
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.UniqueName, user.Username),
-            new Claim(ClaimTypes.Role, user.Role)
+            new Claim(ClaimTypes.Role, user.Role.ToString())
         };
 
         var token = new JwtSecurityToken(

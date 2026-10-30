@@ -10,7 +10,7 @@ namespace Auction.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = nameof(Role.Admin))] 
 public class AdminController(
     IUserRepository users,
     ILotRepository lots,
@@ -30,7 +30,7 @@ public class AdminController(
     {
         var user = await users.GetByIdAsync(id, ct);
         if (user == null) return NotFound("Пользователь не найден");
-        if (user.Role == "Admin") return BadRequest("Нельзя забанить администратора(");
+        if (user.Role == Role.Admin) return BadRequest("Нельзя забанить администратора(");
 
         await users.UpdateBanStatusAsync(id, !user.IsBanned, ct);
         logger.LogInformation("Admin toggled ban for user {UserId}. New status: {IsBanned}", id, !user.IsBanned);
