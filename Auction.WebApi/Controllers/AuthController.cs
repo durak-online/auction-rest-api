@@ -9,7 +9,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
-namespace Auction.Controllers;
+namespace Auction.WebApi.Controllers;
 
 [ApiController]
 [Route("api/auth")]

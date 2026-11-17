@@ -5,7 +5,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Auction.Controllers;
+namespace Auction.WebApi.Controllers;
 
 [ApiController]
 [Route("api/wallet")]

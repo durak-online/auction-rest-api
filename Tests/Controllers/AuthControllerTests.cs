@@ -1,8 +1,8 @@
-﻿using Auction.Controllers;
-using Auction.Domain.Abstractions;
+﻿using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
 using Auction.Infrastructure.Options;
+using Auction.WebApi.Controllers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;

@@ -1,6 +1,7 @@
 ﻿using Auction.Domain.Abstractions;
 using Auction.Domain.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Auction.Infrastructure.Repositories;
 

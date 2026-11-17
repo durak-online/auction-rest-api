@@ -1,8 +1,8 @@
 ﻿using System.Security.Claims;
-using Auction.Controllers;
 using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
+using Auction.WebApi.Controllers;
 using AutoMapper;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;

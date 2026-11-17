@@ -2,7 +2,7 @@
 using Auction.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 
-namespace Auction.Infrastructure.Workers;
+namespace Auction.Worker;
 
 public sealed class ExpiredLotsWorker(
     IServiceScopeFactory scopeFactory,
@@ -12,8 +12,7 @@ public sealed class ExpiredLotsWorker(
     private readonly IServiceScopeFactory scopeFactory = scopeFactory;
     private readonly IOptions<ExpiredLotsWorkerOptions> options = options;
     private readonly ILogger<ExpiredLotsWorker> logger = logger;
-    private readonly string ownerId = Environment.GetEnvironmentVariable("HOSTNAME")
-                   ?? $"worker-{Guid.NewGuid():N}";
+    private readonly string ownerId = $"worker-{Guid.NewGuid():N}";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

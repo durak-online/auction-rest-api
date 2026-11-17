@@ -2,7 +2,7 @@
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
 
-namespace Auction.Mapping;
+namespace Auction.WebApi.Mapping;
 
 public sealed class WalletProfile : Profile
 {

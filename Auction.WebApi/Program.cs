@@ -1,17 +1,16 @@
 using Auction.Domain.Abstractions;
 using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
-using Auction.Infrastructure.Workers;
-using Auction.Mapping;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
-using Microsoft.EntityFrameworkCore; 
-using Microsoft.AspNetCore.Authentication.JwtBearer; 
-using Microsoft.IdentityModel.Tokens; 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Auction.Domain.Models;
 using Auction.Infrastructure.Repositories;
+using Auction.WebApi.Mapping;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,7 +54,6 @@ builder.Services.AddScoped<ILotRepository, EfLotRepository>();
 builder.Services.AddScoped<IBidRepository, EfBidRepository>();
 builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
 builder.Services.AddScoped<IUserRepository, EfUserRepository>();
-builder.Services.AddScoped<ExpiredLotsProcessor>();
 
 
 builder.Services.AddAutoMapper(cfg =>
@@ -92,8 +90,6 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
         .AllowAnyMethod()
         .AllowCredentials();   // нужен для SignalR с JWT
 }));
-
-builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 var app = builder.Build();
 

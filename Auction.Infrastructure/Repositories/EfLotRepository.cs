@@ -1,6 +1,7 @@
 ﻿using Auction.Domain.Abstractions;
 using Auction.Domain.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Auction.Infrastructure.Repositories;
 
@@ -24,6 +25,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
             .Where(l => l.Status == LotStatus.Active 
                      && l.EndsAt <= now 
                      && (l.LeaseUntil == null || l.LeaseUntil <= now))
+            .OrderBy(l => l.EndsAt)
             .Take(limit)
             .ToListAsync(ct);
     }

@@ -1,25 +1,26 @@
 ﻿using Auction.Domain.Abstractions;
-using Auction.Domain.Models;
+using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 
-namespace Auction.Infrastructure.Workers;
+namespace Auction.Worker;
 
 public sealed class ExpiredLotsProcessor(
     ILotRepository lots,
     IOptions<ExpiredLotsWorkerOptions> options,
     ILogger<ExpiredLotsProcessor> logger,
-    IWalletRepository wallets)
+    IWalletRepository wallets,
+    AuctionDbContext db)
 {
     private readonly ILotRepository lots = lots;
     private readonly ExpiredLotsWorkerOptions options = options.Value;
     private readonly ILogger<ExpiredLotsProcessor> logger = logger;
     private readonly IWalletRepository wallets = wallets;
+    private readonly AuctionDbContext db = db;
 
     /// <summary>
     /// Обрабатывает один батч истёкших лотов. Возвращает количество успешно завершённых.
     /// </summary>
-    [Transactional]
     public async Task<int> ProcessBatchAsync(string owner, CancellationToken ct)
     {
         var leaseTtl = TimeSpan.FromSeconds(options.LeaseTtlSeconds);
@@ -47,6 +48,8 @@ public sealed class ExpiredLotsProcessor(
 
             try
             {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
                 var isFinished = await lots.MarkFinishedAsync(
                     candidate.Id,
                     candidate.LeaderUserId,
@@ -79,6 +82,8 @@ public sealed class ExpiredLotsProcessor(
                         "Funds committed for lot {LotId}. Winner={WinnerId}, Amount={Price}",
                         candidate.Id, candidate.LeaderUserId, candidate.CurrentPrice);
                 }
+
+                await transaction.CommitAsync(ct);
 
                 logger.LogInformation(
                     "Lot {LotId} finished. Winner={WinnerId}, Price={Price}",

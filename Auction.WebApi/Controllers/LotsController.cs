@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
-namespace Auction.Controllers;
+namespace Auction.WebApi.Controllers;
 
 [ApiController]
 [Route("api/lots")]
@@ -19,7 +19,8 @@ public sealed class LotsController(
     IClock clock,
     ILogger<LotsController> logger,
     IWalletRepository wallets,
-    IUserRepository users) : ControllerBase
+    IUserRepository users,
+    AuctionDbContext db) : ControllerBase
 {
     private readonly IMapper mapper = mapper;
     private readonly ILotRepository lots = lots;
@@ -89,7 +90,6 @@ public sealed class LotsController(
 
     /// <summary>Поставить ставку. Принимается только если выше текущей и торги активны.</summary>
     [HttpPost("{id:guid}/bid")]
-    [Transactional]
     public async Task<ActionResult<BidResponseDto>> PlaceBid(
         Guid id, [FromBody] PlaceBidRequestDto request, CancellationToken ct)
     {
@@ -121,52 +121,64 @@ public sealed class LotsController(
         if (amountToReserve <= 0)
             return BadRequest("Новая ставка должна быть выше текущей.");
 
-        var reserved = await wallets.TryReserveAsync(userId, amountToReserve, ct);
-        if (!reserved)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
         {
-            return BadRequest("Недостаточно средств на балансе для этой ставки.");
-        }
-
-        var now = clock.UtcNow;
-
-        var bid = new Bid
-        {
-            Id = Guid.NewGuid(),
-            LotId = id,
-            UserId = userId,
-            Amount = request.Amount,
-            PlacedAt = now,
-        };
-
-        await bids.CreateAsync(bid, ct);
-
-        var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
-
-        bid.Status = result.Accepted ? BidStatus.Accepted : BidStatus.Rejected;
-
-        if (result.Accepted)
-        {
-            if (oldLeaderId.HasValue && oldLeaderId.Value != userId)
+            var reserved = await wallets.TryReserveAsync(userId, amountToReserve, ct);
+            if (!reserved)
             {
-                await wallets.ReleaseReservedAsync(oldLeaderId.Value, oldPrice, ct);
+                await transaction.RollbackAsync(ct);
+                return BadRequest("Недостаточно средств на балансе для этой ставки.");
             }
 
-            logger.LogInformation(
-                "Bid accepted. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, NewPrice={NewPrice}",
-                id, bid.Id, userId, request.Amount, result.CurrentPrice);
+            var now = clock.UtcNow;
+
+            var bid = new Bid
+            {
+                Id = Guid.NewGuid(),
+                LotId = id,
+                UserId = userId,
+                Amount = request.Amount,
+                PlacedAt = now,
+            };
+
+            await bids.CreateAsync(bid, ct);
+
+            var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
+
+            bid.Status = result.Accepted ? BidStatus.Accepted : BidStatus.Rejected;
+
+            if (result.Accepted)
+            {
+                if (oldLeaderId.HasValue && oldLeaderId.Value != userId)
+                {
+                    await wallets.ReleaseReservedAsync(oldLeaderId.Value, oldPrice, ct);
+                }
+
+                logger.LogInformation(
+                    "Bid accepted. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, NewPrice={NewPrice}",
+                    id, bid.Id, userId, request.Amount, result.CurrentPrice);
+            }
+            else
+            {
+                await wallets.ReleaseReservedAsync(userId, amountToReserve, ct);
+
+                logger.LogWarning(
+                    "Bid rejected. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, CurrentPrice={CurrentPrice}",
+                    id, bid.Id, userId, request.Amount, result.CurrentPrice);
+            }
+
+            await bids.UpdateStatusAsync(bid.Id, bid.Status, ct);
+
+            await transaction.CommitAsync(ct);
+            return Ok(mapper.Map<BidResponseDto>(bid));
         }
-        else
+        catch (Exception ex)
         {
-            await wallets.ReleaseReservedAsync(userId, request.Amount, ct);
-
-            logger.LogWarning(
-                "Bid rejected. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, CurrentPrice={CurrentPrice}",
-                id, bid.Id, userId, request.Amount, result.CurrentPrice);
+            await transaction.RollbackAsync(ct);
+            logger.LogError(ex, "Error placing bid for Lot {LotId}", id);
+            return Problem("Ошибка при обработке ставки");
         }
-        
-        await bids.UpdateStatusAsync(bid.Id, bid.Status, ct);
-
-        return Ok(mapper.Map<BidResponseDto>(bid));
     }
 
     [HttpGet("{id:guid}/bids")]

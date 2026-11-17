@@ -1,0 +1,36 @@
+﻿using Auction.Domain.Abstractions;
+using Auction.Infrastructure;
+using Auction.Infrastructure.Options;
+using Auction.Infrastructure.Repositories;
+using Auction.Worker;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((ctx, cfg) => cfg
+    .ReadFrom.Configuration(ctx.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}"));
+
+builder.Services.AddDbContext<AuctionDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
+
+builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddScoped<ILotRepository, EfLotRepository>();
+builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
+builder.Services.AddScoped<ExpiredLotsProcessor>();
+
+builder.Services
+    .AddOptions<ExpiredLotsWorkerOptions>()
+    .Bind(builder.Configuration.GetSection(ExpiredLotsWorkerOptions.SectionName))
+    .ValidateOnStart();
+
+builder.Services.AddHostedService<ExpiredLotsWorker>();
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.Run();

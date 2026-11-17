@@ -2,7 +2,7 @@
 using Auction.Domain.Models;
 using AutoMapper;
 
-namespace Auction.Mapping;
+namespace Auction.WebApi.Mapping;
 
 public sealed class BidProfile : Profile
 {
