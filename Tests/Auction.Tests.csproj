@@ -20,5 +20,6 @@
     <ProjectReference Include="..\Auction.Domain\Auction.Domain.csproj" />
     <ProjectReference Include="..\Auction.Infrastructure\Auction.Infrastructure.csproj" />
     <ProjectReference Include="..\Auction.WebApi\Auction.WebApi.csproj" />
+    <ProjectReference Include="..\Auction.Worker\Auction.Worker.csproj" />
   </ItemGroup>
 </Project>
