@@ -3,6 +3,7 @@ using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Repositories;
 using Auction.Worker;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -28,6 +29,24 @@ builder.Services
     .ValidateOnStart();
 
 builder.Services.AddHostedService<ExpiredLotsWorker>();
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
+    {
+        o.UsePostgres();
+        o.UseBusOutbox();
+    });
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.Host(builder.Configuration["RabbitMq:Host"], "/", h =>
+        {
+            h.Username(builder.Configuration["RabbitMq:User"]!);
+            h.Password(builder.Configuration["RabbitMq:Password"]!);
+        });
+    });
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();

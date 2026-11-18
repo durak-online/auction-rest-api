@@ -1,8 +1,10 @@
-﻿using Auction.Domain.Abstractions;
+﻿using Auction.Contracts.Events;
+using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
 using Auction.Infrastructure;
 using AutoMapper;
+using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -20,7 +22,8 @@ public sealed class LotsController(
     ILogger<LotsController> logger,
     IWalletRepository wallets,
     IUserRepository users,
-    AuctionDbContext db) : ControllerBase
+    AuctionDbContext db,
+    IPublishEndpoint publishEndpoint) : ControllerBase
 {
     private readonly IMapper mapper = mapper;
     private readonly ILotRepository lots = lots;
@@ -28,6 +31,7 @@ public sealed class LotsController(
     private readonly IClock clock = clock;
     private readonly ILogger<LotsController> logger = logger;
     private readonly IWalletRepository wallets = wallets;
+    private readonly IPublishEndpoint publishEndpoint = publishEndpoint;
 
     [HttpPost]
     [Authorize] 
@@ -63,6 +67,16 @@ public sealed class LotsController(
                 lot.Id, lot.Title, lot.StartPrice, lot.EndsAt);
 
             var response = mapper.Map<LotResponseDto>(lot);
+
+            await publishEndpoint.Publish(new LotCreatedEvent
+            {
+                LotId = lot.Id,
+                CreatorId = lot.CreatorUserId,
+                Title = lot.Title,
+                StartPrice = lot.StartPrice,
+                EndsAt = lot.EndsAt,
+                CreatedAt = lot.CreatedAt
+            }, ct);
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -171,6 +185,16 @@ public sealed class LotsController(
             await bids.UpdateStatusAsync(bid.Id, bid.Status, ct);
 
             await transaction.CommitAsync(ct);
+
+            await publishEndpoint.Publish(new BidPlacedEvent
+            {
+                LotId = id,
+                BidId = bid.Id,
+                UserId = userId,
+                NewPrice = bid.Amount,
+                PlacedAt = bid.PlacedAt,
+                Status = (BidStatusContract)bid.Status
+            }, ct);
             return Ok(mapper.Map<BidResponseDto>(bid));
         }
         catch (Exception ex)
@@ -193,14 +217,43 @@ public sealed class LotsController(
         return Ok(mapper.Map<IReadOnlyList<BidResponseDto>>(lotBids));
     }
 
-    [HttpGet]
-    [AllowAnonymous] //Наверное, стоит разрешать получать рандому такое?
-    public async Task<ActionResult<IReadOnlyList<LotResponseDto>>> GetAll(CancellationToken ct)
+    [HttpGet("active")]
+    [AllowAnonymous]
+    public async Task<ActionResult<PagedResult<LotResponseDto>>> GetActiveLots(
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 20,
+    CancellationToken ct = default)
     {
-        var all = await lots.GetAllAsync(ct);
-        return Ok(mapper.Map<IReadOnlyList<LotResponseDto>>(all));
+        var (items, totalCount) = await lots.GetActiveLotsAsync(page, pageSize, ct);
+
+        var response = new PagedResult<LotResponseDto>
+        {
+            Items = mapper.Map<IReadOnlyList<LotResponseDto>>(items),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+        return Ok(response);
     }
-    
+
+    [HttpGet("finished")]
+    [AllowAnonymous]
+    public async Task<ActionResult<PagedResult<LotResponseDto>>> GetFinishedLots(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var (items, totalCount) = await lots.GetFinishedLotsAsync(page, pageSize, ct);
+        var response = new PagedResult<LotResponseDto>
+        {
+            Items = mapper.Map<IReadOnlyList<LotResponseDto>>(items),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+        return Ok(response);
+    }
+
     [HttpGet("won")]
     [Authorize]
     public async Task<ActionResult<IReadOnlyList<LotResponseDto>>> GetWonLots(CancellationToken ct)

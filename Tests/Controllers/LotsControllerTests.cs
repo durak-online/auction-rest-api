@@ -1,17 +1,20 @@
-﻿using System.Security.Claims;
-using Auction.Domain.Abstractions;
+﻿using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
+using Auction.Infrastructure;
 using Auction.Tests.Fixtures;
 using Auction.WebApi.Controllers;
 using Auction.WebApi.Mapping;
 using AutoMapper;
 using FluentAssertions;
+using MassTransit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
+using System.Security.Claims;
 
 namespace Auction.Tests.Controllers;
 
@@ -30,6 +33,8 @@ public sealed class LotsControllerTests
     private IMapper mapper = null!;
     private LotsController lotsController = null!;
     private Mock<IUserRepository> userRepo = null!;
+    private AuctionDbContext db = null!;
+    private Mock<IPublishEndpoint> publishEndpointMock = null!;
 
     [SetUp]
     public void SetUp()
@@ -48,7 +53,22 @@ public sealed class LotsControllerTests
         config.AssertConfigurationIsValid();
         mapper = config.CreateMapper();
 
-        lotsController = new LotsController(mapper, lotRepo.Object, bidRepo.Object, clock, NullLogger<LotsController>.Instance, walletRepo.Object, userRepo.Object);
+        var dbOptions = new DbContextOptionsBuilder<AuctionDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        db = new AuctionDbContext(dbOptions);
+        publishEndpointMock = new Mock<IPublishEndpoint>();
+
+        lotsController = new LotsController(
+            mapper, 
+            lotRepo.Object, 
+            bidRepo.Object, 
+            clock, 
+            NullLogger<LotsController>.Instance, 
+            walletRepo.Object, 
+            userRepo.Object,
+            db,
+            publishEndpointMock.Object);
         
         SetUser(DefaultUserId);
     }

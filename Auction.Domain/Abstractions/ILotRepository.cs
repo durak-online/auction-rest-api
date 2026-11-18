@@ -26,7 +26,8 @@ public interface ILotRepository
 
     Task<bool> MarkFinishedAsync(Guid lotId, Guid? winnerId, decimal finalPrice, string owner, CancellationToken ct);
 
-    Task<IReadOnlyList<Lot>> GetAllAsync(CancellationToken ct);
+    Task<(IReadOnlyList<Lot> items, int totalCount)> GetActiveLotsAsync(int page, int pageSize, CancellationToken ct);
+    Task<(IReadOnlyList<Lot> items, int totalCount)> GetFinishedLotsAsync(int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<Lot>> GetWonLotsAsync(Guid userId, CancellationToken ct);
 }
 

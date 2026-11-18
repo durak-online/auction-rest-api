@@ -1,4 +1,5 @@
-﻿using Auction.Domain.Abstractions;
+﻿using Auction.Contracts.Events;
+using Auction.Domain.Abstractions;
 using Auction.Domain.Models;
 using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
@@ -6,6 +7,7 @@ using Auction.Infrastructure.Repositories;
 using Auction.Tests.Fixtures;
 using Auction.Worker;
 using FluentAssertions;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -27,6 +29,7 @@ public sealed class ExpiredLotsProcessorTests
     private Mock<IWalletRepository> walletRepo = null!;
     private FakeClock clock = null!;
     private ExpiredLotsProcessor sut = null!;
+    private Mock<IPublishEndpoint> publishEndpointMock = null!;
 
     [SetUp]
     public void SetUp()
@@ -39,6 +42,7 @@ public sealed class ExpiredLotsProcessorTests
         clock = new FakeClock();
         lotRepo = new EfLotRepository(db, clock, NullLogger<EfLotRepository>.Instance);
         walletRepo = new Mock<IWalletRepository>(MockBehavior.Strict);
+        publishEndpointMock = new Mock<IPublishEndpoint>();
 
         var options = Options.Create(new ExpiredLotsWorkerOptions
         {
@@ -51,7 +55,9 @@ public sealed class ExpiredLotsProcessorTests
             lotRepo,
             options,
             NullLogger<ExpiredLotsProcessor>.Instance,
-            walletRepo.Object);
+            walletRepo.Object,
+            db,
+            publishEndpointMock.Object);
     }
 
     [Test]
@@ -92,6 +98,11 @@ public sealed class ExpiredLotsProcessorTests
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
+
+        publishEndpointMock.Verify(x => x.Publish(
+            It.Is<LotFinishedEvent>(e => e.LotId == lot.Id && e.FinalPrice == 1500m),
+            It.IsAny<CancellationToken>()),
+            Times.Once);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
         updated!.Status.Should().Be(LotStatus.Finished);
@@ -217,7 +228,9 @@ public sealed class ExpiredLotsProcessorTests
             lotRepo, 
             options, 
             NullLogger<ExpiredLotsProcessor>.Instance,
-            walletRepo.Object);
+            walletRepo.Object,
+            db,
+            publishEndpointMock.Object);
 
         for (var i = 0; i < 10; i++)
         {

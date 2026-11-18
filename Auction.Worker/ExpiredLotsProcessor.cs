@@ -1,6 +1,9 @@
-﻿using Auction.Domain.Abstractions;
+﻿using Auction.Contracts;
+using Auction.Contracts.Events;
+using Auction.Domain.Abstractions;
 using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
+using MassTransit;
 using Microsoft.Extensions.Options;
 
 namespace Auction.Worker;
@@ -10,13 +13,15 @@ public sealed class ExpiredLotsProcessor(
     IOptions<ExpiredLotsWorkerOptions> options,
     ILogger<ExpiredLotsProcessor> logger,
     IWalletRepository wallets,
-    AuctionDbContext db)
+    AuctionDbContext db,
+    IPublishEndpoint publishEndpoint)
 {
     private readonly ILotRepository lots = lots;
     private readonly ExpiredLotsWorkerOptions options = options.Value;
     private readonly ILogger<ExpiredLotsProcessor> logger = logger;
     private readonly IWalletRepository wallets = wallets;
     private readonly AuctionDbContext db = db;
+    private readonly IPublishEndpoint publishEndpoint = publishEndpoint;
 
     /// <summary>
     /// Обрабатывает один батч истёкших лотов. Возвращает количество успешно завершённых.
@@ -84,6 +89,46 @@ public sealed class ExpiredLotsProcessor(
                 }
 
                 await transaction.CommitAsync(ct);
+
+                await publishEndpoint.Publish(new LotFinishedEvent
+                {
+                    LotId = candidate.Id,
+                    CreatorId = candidate.CreatorUserId,
+                    WinnerId = candidate.LeaderUserId,
+                    FinalPrice = candidate.CurrentPrice,
+                    FinishedAt = DateTimeOffset.UtcNow
+                }, ct);
+
+                if (candidate.LeaderUserId.HasValue)
+                {
+                    await wallets.CommitReservedAsync(candidate.LeaderUserId.Value, candidate.CurrentPrice, ct);
+                    await wallets.DepositAsync(candidate.CreatorUserId, candidate.CurrentPrice, ct);
+
+                    var buyerWallet = await wallets.GetByUserIdAsync(candidate.LeaderUserId.Value, ct);
+                    var sellerWallet = await wallets.GetByUserIdAsync(candidate.CreatorUserId, ct);
+
+                    if (buyerWallet != null)
+                    {
+                        await publishEndpoint.Publish(new WalletBalanceChangedEvent
+                        {
+                            UserId = buyerWallet.UserId,
+                            AvailableBalance = buyerWallet.AvailableBalance,
+                            ReservedBalance = buyerWallet.ReservedBalance,
+                            UpdatedAt = DateTimeOffset.UtcNow
+                        }, ct);
+                    }
+
+                    if (sellerWallet != null)
+                    {
+                        await publishEndpoint.Publish(new WalletBalanceChangedEvent
+                        {
+                            UserId = sellerWallet.UserId,
+                            AvailableBalance = sellerWallet.AvailableBalance,
+                            ReservedBalance = sellerWallet.ReservedBalance,
+                            UpdatedAt = DateTimeOffset.UtcNow
+                        }, ct);
+                    }
+                }
 
                 logger.LogInformation(
                     "Lot {LotId} finished. Winner={WinnerId}, Price={Price}",

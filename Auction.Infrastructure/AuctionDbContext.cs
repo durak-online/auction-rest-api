@@ -1,5 +1,6 @@
 ﻿using Auction.Domain.Models;
-using Microsoft.EntityFrameworkCore; 
+using Microsoft.EntityFrameworkCore;
+using MassTransit;
 
 namespace Auction.Infrastructure; 
 
@@ -12,6 +13,8 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<User>(b => 
         {
             b.HasIndex(u => u.Username).IsUnique();
@@ -63,5 +66,9 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
                 t.HasCheckConstraint("CK_Wallet_Reserved_Positive", "\"ReservedBalance\" >= 0");
             });
         });
+
+        modelBuilder.AddInboxStateEntity();
+        modelBuilder.AddOutboxMessageEntity();
+        modelBuilder.AddOutboxStateEntity();
     }
 }

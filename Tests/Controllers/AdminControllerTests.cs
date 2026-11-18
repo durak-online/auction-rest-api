@@ -40,7 +40,8 @@ public sealed class AdminControllerTests
             lotRepo.Object,
             walletRepo.Object,
             mapper,
-            NullLogger<AdminController>.Instance);
+            NullLogger<AdminController>.Instance,
+            db);
 
         var serviceProvider = new Mock<IServiceProvider>();
         serviceProvider.Setup(x => x.GetService(typeof(AuctionDbContext))).Returns(db);

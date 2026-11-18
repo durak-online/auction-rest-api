@@ -1,5 +1,4 @@
-﻿using Auction.Domain.Abstractions;
-using Auction.Infrastructure.Options;
+﻿using Auction.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 
 namespace Auction.Worker;
@@ -32,7 +31,7 @@ public sealed class ExpiredLotsWorker(
             {
                 try
                 {
-                    using var scope = scopeFactory.CreateScope();
+                    await using var scope = scopeFactory.CreateAsyncScope();
                     var processor = scope.ServiceProvider.GetRequiredService<ExpiredLotsProcessor>();
                     await processor.ProcessBatchAsync(ownerId, stoppingToken);
                 }
@@ -49,62 +48,6 @@ public sealed class ExpiredLotsWorker(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             logger.LogInformation("ExpiredLotsWorker stopping");
-        }
-    }
-
-    private async Task ProcessBatchAsync(
-        int batchSize, TimeSpan leaseTtl, CancellationToken ct)
-    {
-        using var scope = scopeFactory.CreateScope();
-        var lots = scope.ServiceProvider.GetRequiredService<ILotRepository>();
-
-        var candidates = await lots.GetExpiredActiveAsync(batchSize, ct);
-
-        if (candidates.Count == 0)
-            return;
-
-        foreach (var candidate in candidates)
-        {
-            if (ct.IsCancellationRequested) 
-                break;
-
-            var acquired = await lots.TryAcquireLeaseAsync(
-                candidate.Id, ownerId, leaseTtl, ct);
-
-            if (!acquired)
-            {
-                logger.LogDebug(
-                    "Lot {LotId} is leased by another worker, skipping", candidate.Id);
-                continue;
-            }
-
-            try
-            {
-                var finished = await lots.MarkFinishedAsync(
-                    candidate.Id,
-                    candidate.LeaderUserId,
-                    candidate.CurrentPrice,
-                    ownerId,
-                    ct);
-
-                if (!finished)
-                {
-                    logger.LogWarning(
-                        "Lot {LotId} could not be finished: lease lost or taken by another worker",
-                        candidate.Id);
-                    continue;
-                }
-
-                // TODO: опубликовать LotFinished в RabbitMQ
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to finish lot {LotId}", candidate.Id);
-            }
-            finally
-            {
-                await lots.ReleaseLeaseAsync(candidate.Id, ownerId, ct);
-            }
         }
     }
 }

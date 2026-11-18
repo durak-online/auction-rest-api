@@ -1,0 +1,6 @@
+@Auction.SignalR_HostAddress = http://localhost:5134
+
+GET {{Auction.SignalR_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -25,5 +25,16 @@
       - postgres
     restart: unless-stopped
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: auction_rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"   # Порт для подключения приложений (MassTransit)
+      - "15672:15672" # Порт для веб-панели управления
+    restart: unless-stopped
+
 volumes:
   postgres_data:
