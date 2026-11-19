@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatMoney } from '../utils/format';
 
-const SYMBOLS = ['🍒', '🍋', '🎱', '💎', '⭐', '7️⃣', '🍺'];
+const SYMBOLS = ['🍒', '🍋', '🎱', '💎', '⭐', '7️⃣'];
 
 export function SlotMachine() {
     const [spinning, setSpinning] = useState(false);
@@ -33,7 +33,7 @@ export function SlotMachine() {
     const spin = async () => {
         if (spinning || bet === '' || bet <= 0) return;
 
-        if (available <= 0) {
+        if (available <= 10) {
             try {
                 await api.bailout();
                 await refreshWallet();

@@ -22,14 +22,8 @@ export function LotCard({ lot }: Props) {
 
             <div className="lot-card-body">
                 <div>
-                    <span className="muted">Текущая цена</span>
-                    <span className="lot-card-price">{lot.currentPrice.toLocaleString('ru-RU')} ₽</span>
-                </div>
-                <div>
-                    <span className="muted">Лидер</span>
-                    <span className="mono" style={{ color: lot.leaderUsername ? 'var(--accent)' : 'inherit' }}>
-                        {lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
-                    </span>
+                    <span className="muted">Стартовая цена</span>
+                    <span className="lot-card-price">{lot.startPrice.toLocaleString('ru-RU')} ₽</span>
                 </div>
                 <div>
                     <span className="muted">Продавец</span>

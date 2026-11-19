@@ -1,11 +1,18 @@
 ﻿namespace Auction.Contracts.Events;
 
-public record LotCreatedEvent
+public enum LotStatusContract
 {
-    public Guid LotId { get; init; }
-    public Guid CreatorId { get; init; }
-    public string Title { get; init; } = default!;
-    public decimal StartPrice { get; init; }
-    public DateTimeOffset EndsAt { get; init; }
-    public DateTimeOffset CreatedAt { get; init; }
+    Active,
+    Finished,
+    Cancelled,
 }
+
+public sealed record LotCreatedEvent(
+    Guid LotId,
+    string Title,
+    decimal StartPrice,
+    Guid CreatorId,
+    string CreatorUsername,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset EndsAt,
+    LotStatusContract Status);

@@ -72,35 +72,6 @@ public sealed class ExpiredLotsProcessor(
 
                 if (candidate.LeaderUserId.HasValue)
                 {
-                    await wallets.CommitReservedAsync(
-                        candidate.LeaderUserId.Value,
-                        candidate.CurrentPrice,
-                        ct);
-
-                    await wallets.DepositAsync(
-                        candidate.CreatorUserId,
-                        candidate.CurrentPrice,
-                        ct
-                        );
-
-                    logger.LogInformation(
-                        "Funds committed for lot {LotId}. Winner={WinnerId}, Amount={Price}",
-                        candidate.Id, candidate.LeaderUserId, candidate.CurrentPrice);
-                }
-
-                await transaction.CommitAsync(ct);
-
-                await publishEndpoint.Publish(new LotFinishedEvent
-                {
-                    LotId = candidate.Id,
-                    CreatorId = candidate.CreatorUserId,
-                    WinnerId = candidate.LeaderUserId,
-                    FinalPrice = candidate.CurrentPrice,
-                    FinishedAt = DateTimeOffset.UtcNow
-                }, ct);
-
-                if (candidate.LeaderUserId.HasValue)
-                {
                     await wallets.CommitReservedAsync(candidate.LeaderUserId.Value, candidate.CurrentPrice, ct);
                     await wallets.DepositAsync(candidate.CreatorUserId, candidate.CurrentPrice, ct);
 
@@ -128,7 +99,22 @@ public sealed class ExpiredLotsProcessor(
                             UpdatedAt = DateTimeOffset.UtcNow
                         }, ct);
                     }
+
+                    logger.LogInformation(
+                        "Funds committed for lot {LotId}. Winner={WinnerId}, Amount={Price}",
+                        candidate.Id, candidate.LeaderUserId, candidate.CurrentPrice);
                 }
+
+                await publishEndpoint.Publish(new LotFinishedEvent
+                {
+                    LotId = candidate.Id,
+                    CreatorId = candidate.CreatorUserId,
+                    WinnerId = candidate.LeaderUserId,
+                    FinalPrice = candidate.CurrentPrice,
+                    FinishedAt = DateTimeOffset.UtcNow
+                }, ct);
+
+                await transaction.CommitAsync(ct);
 
                 logger.LogInformation(
                     "Lot {LotId} finished. Winner={WinnerId}, Price={Price}",

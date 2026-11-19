@@ -5,14 +5,15 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Auction.SignalR.Consumers;
 
-public class WalletBalanceConsumer(IHubContext<AuctionHub> hubContext)
+public class WalletBalanceConsumer(IHubContext<AuctionHub> hubContext, ILogger<WalletBalanceConsumer> logger)
     : IConsumer<WalletBalanceChangedEvent>
 {
     public async Task Consume(ConsumeContext<WalletBalanceChangedEvent> context)
     {
-        var msg = context.Message;
+        var message = context.Message;
+        logger.LogInformation("WalletBalanceConsumer received message for {WalletId}", message.UserId);
 
-        await hubContext.Clients.Group($"user-{msg.UserId}")
-            .SendAsync("BalanceChanged", msg);
+        await hubContext.Clients.Group($"user-{message.UserId}")
+            .SendAsync("BalanceChanged", message);
     }
 }

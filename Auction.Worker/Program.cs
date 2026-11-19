@@ -32,11 +32,13 @@ builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 builder.Services.AddMassTransit(x =>
 {
-    x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
+    // по-хорошему должно сохраняться в бд, если RMQ вдруг лежит
+    // но у меня не работает, так что TODO
+    /*x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
     {
         o.UsePostgres();
         o.UseBusOutbox();
-    });
+    });*/
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -45,6 +47,8 @@ builder.Services.AddMassTransit(x =>
             h.Username(builder.Configuration["RabbitMq:User"]!);
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
+
+        cfg.ConfigureEndpoints(context);
     });
 });
 

@@ -52,6 +52,7 @@ export function ActiveLotsPage() {
                 const newLot: LotResponseDto = {
                     id: evt.lotId,
                     title: evt.title,
+                    startPrice: evt.startPrice,
                     currentPrice: evt.startPrice,
                     leaderUserId: null,
                     leaderUsername: null,

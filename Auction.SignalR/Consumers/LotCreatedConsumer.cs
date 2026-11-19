@@ -11,6 +11,7 @@ public class LotCreatedConsumer(IHubContext<AuctionHub> hubContext, ILogger<LotC
     public async Task Consume(ConsumeContext<LotCreatedEvent> context)
     {
         var message = context.Message;
+        logger.LogInformation("LotCreatedConsumer received message for {LotId} ({LotTitle})", message.LotId, message.Title);
 
         await hubContext.Clients.Group($"lots")
             .SendAsync("LotCreated", message);

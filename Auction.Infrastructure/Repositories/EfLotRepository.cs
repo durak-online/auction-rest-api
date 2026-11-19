@@ -9,7 +9,8 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
 {
     public async Task<Lot?> GetByIdAsync(Guid id, CancellationToken ct) =>
         await db.Lots
-            .Include(l => l.LeaderUser) 
+            .Include(l => l.LeaderUser)
+            .Include(l => l.CreatorUser)
             .FirstOrDefaultAsync(l => l.Id == id, ct);
 
     public async Task CreateAsync(Lot lot, CancellationToken ct)
@@ -22,8 +23,8 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     {
         var now = clock.UtcNow;
         return await db.Lots
-            .Where(l => l.Status == LotStatus.Active 
-                     && l.EndsAt <= now 
+            .Where(l => l.Status == LotStatus.Active
+                     && l.EndsAt <= now
                      && (l.LeaseUntil == null || l.LeaseUntil <= now))
             .OrderBy(l => l.EndsAt)
             .Take(limit)
@@ -36,7 +37,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
         if (lot is null) return BidAttemptResult.Reject(0);
 
         var now = clock.UtcNow;
-        
+
         if (lot.Status != LotStatus.Active || lot.EndsAt <= now || newAmount <= lot.CurrentPrice)
             return BidAttemptResult.Reject(lot.CurrentPrice);
 
@@ -119,12 +120,14 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     {
         var now = clock.UtcNow;
         var query = db.Lots
+            .Include(l => l.CreatorUser)
+            .Include(l => l.LeaderUser)
             .Where(l => l.Status == LotStatus.Active
                      && l.EndsAt > now);
 
         var totalCount = await query.CountAsync(ct);
         var items = await query
-            .OrderBy(l => l.EndsAt)
+            .OrderByDescending(l => l.EndsAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -135,11 +138,13 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     public async Task<(IReadOnlyList<Lot> items, int totalCount)> GetFinishedLotsAsync(int page, int pageSize, CancellationToken ct)
     {
         var query = db.Lots
+            .Include(l => l.CreatorUser)
+            .Include(l => l.LeaderUser)
             .Where(l => l.Status == LotStatus.Finished);
 
         var totalCount = await query.CountAsync(ct);
         var items = await query
-            .OrderBy(l => l.EndsAt)
+            .OrderByDescending(l => l.EndsAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -150,6 +155,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     public async Task<IReadOnlyList<Lot>> GetWonLotsAsync(Guid userId, CancellationToken ct) =>
         await db.Lots
             .Include(l => l.LeaderUser)
+            .Include(l => l.CreatorUser)
             .Where(l => l.LeaderUserId == userId && l.Status == LotStatus.Finished)
             .OrderByDescending(l => l.EndsAt)
             .ToListAsync(ct);

@@ -23,6 +23,7 @@ export interface CreateLotDto {
 export interface LotResponseDto {
     id: string;
     title: string;
+    startPrice: number;
     currentPrice: number;
     leaderUserId: string | null;
     leaderUsername: string | null;

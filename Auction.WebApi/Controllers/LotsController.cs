@@ -7,17 +7,18 @@ using AutoMapper;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace Auction.WebApi.Controllers;
 
 [ApiController]
 [Route("api/lots")]
-[Authorize] 
+[Authorize]
 public sealed class LotsController(
-    IMapper mapper, 
-    ILotRepository lots, 
-    IBidRepository bids, 
+    IMapper mapper,
+    ILotRepository lots,
+    IBidRepository bids,
     IClock clock,
     ILogger<LotsController> logger,
     IWalletRepository wallets,
@@ -34,18 +35,18 @@ public sealed class LotsController(
     private readonly IPublishEndpoint publishEndpoint = publishEndpoint;
 
     [HttpPost]
-    [Authorize] 
+    [Authorize]
     public async Task<ActionResult<LotResponseDto>> Create(
         [FromBody] CreateLotDto request, CancellationToken ct)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
-        
+
         var user = await users.GetByIdAsync(userId, ct);
         if (user == null || user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт заблокирован. Создание лотов недоступно");
-        
+
         var now = clock.UtcNow;
         var lot = new Lot
         {
@@ -69,20 +70,22 @@ public sealed class LotsController(
             var response = mapper.Map<LotResponseDto>(lot);
 
             await publishEndpoint.Publish(new LotCreatedEvent
-            {
-                LotId = lot.Id,
-                CreatorId = lot.CreatorUserId,
-                Title = lot.Title,
-                StartPrice = lot.StartPrice,
-                EndsAt = lot.EndsAt,
-                CreatedAt = lot.CreatedAt
-            }, ct);
+            (
+                lot.Id,
+                lot.Title,
+                lot.StartPrice,
+                lot.CreatorUserId,
+                user.Username,
+                lot.CreatedAt,
+                lot.EndsAt,
+                (LotStatusContract)LotStatus.Active
+            ), ct);
 
             return CreatedAtAction(
                 nameof(GetById),
                 new { id = lot.Id },
                 response);
-        } 
+        }
         catch (InvalidOperationException)
         {
             return BadRequest($"Lot {lot.Id} already exists");
@@ -110,15 +113,15 @@ public sealed class LotsController(
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
-        
+
         var user = await users.GetByIdAsync(userId, ct);
         if (user == null || user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Аккаунт заблокирован или удалён");
-        
+
         var lot = await lots.GetByIdAsync(id, ct);
         if (lot is null)
             return NotFound();
-        
+
         if (lot.CreatorUserId == userId)
         {
             return BadRequest("Вы не можете делать ставки на свой собственный лот.");
@@ -154,9 +157,8 @@ public sealed class LotsController(
                 UserId = userId,
                 Amount = request.Amount,
                 PlacedAt = now,
+                Status = BidStatus.Pending,
             };
-
-            await bids.CreateAsync(bid, ct);
 
             var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
 
@@ -167,6 +169,18 @@ public sealed class LotsController(
                 if (oldLeaderId.HasValue && oldLeaderId.Value != userId)
                 {
                     await wallets.ReleaseReservedAsync(oldLeaderId.Value, oldPrice, ct);
+
+                    var oldLeaderWallet = await wallets.GetByUserIdAsync(oldLeaderId.Value, ct);
+                    if (oldLeaderWallet != null)
+                    {
+                        await publishEndpoint.Publish(new WalletBalanceChangedEvent
+                        {
+                            UserId = oldLeaderWallet.UserId,
+                            AvailableBalance = oldLeaderWallet.AvailableBalance,
+                            ReservedBalance = oldLeaderWallet.ReservedBalance,
+                            UpdatedAt = DateTimeOffset.UtcNow
+                        }, ct);
+                    }
                 }
 
                 logger.LogInformation(
@@ -177,12 +191,24 @@ public sealed class LotsController(
             {
                 await wallets.ReleaseReservedAsync(userId, amountToReserve, ct);
 
+                var rejectedBidderWallet = await wallets.GetByUserIdAsync(userId, ct);
+                if (rejectedBidderWallet != null)
+                {
+                    await publishEndpoint.Publish(new WalletBalanceChangedEvent
+                    {
+                        UserId = rejectedBidderWallet.UserId,
+                        AvailableBalance = rejectedBidderWallet.AvailableBalance,
+                        ReservedBalance = rejectedBidderWallet.ReservedBalance,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    }, ct);
+                }
+
                 logger.LogWarning(
                     "Bid rejected. LotId={LotId}, BidId={BidId}, UserId={UserId}, Amount={Amount}, CurrentPrice={CurrentPrice}",
                     id, bid.Id, userId, request.Amount, result.CurrentPrice);
             }
 
-            await bids.UpdateStatusAsync(bid.Id, bid.Status, ct);
+            await bids.CreateAsync(bid, ct);
 
             await transaction.CommitAsync(ct);
 
@@ -191,11 +217,18 @@ public sealed class LotsController(
                 LotId = id,
                 BidId = bid.Id,
                 UserId = userId,
+                Username = user.Username,
                 NewPrice = bid.Amount,
                 PlacedAt = bid.PlacedAt,
                 Status = (BidStatusContract)bid.Status
             }, ct);
             return Ok(mapper.Map<BidResponseDto>(bid));
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            await transaction.RollbackAsync(ct);
+            logger.LogWarning(ex, "Concurrency conflict placing bid for Lot {LotId}", id);
+            return Conflict("Ставка не принята: состояние лота изменилось");
         }
         catch (Exception ex)
         {

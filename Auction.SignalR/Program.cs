@@ -17,10 +17,10 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
 builder.Services.AddSignalR();
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
-    policy.WithOrigins("http://localhost:5173", "http://localhost:3000") // пока так
-          .AllowAnyHeader()
+    policy.AllowAnyHeader()
           .AllowAnyMethod()
-          .AllowCredentials()));
+          .AllowCredentials())
+);
 
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -78,7 +78,6 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// 6. Мапим Hub
 app.MapHub<AuctionHub>("/hubs/auction");
 
 app.Run();
