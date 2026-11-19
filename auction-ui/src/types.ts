@@ -27,6 +27,8 @@ export interface LotResponseDto {
     leaderUserId: string | null;
     leaderUsername: string | null;
     creatorUserId: string;
+    creatorUsername: string;
+    createdAt: string;
     endsAt: string;      // ISO 8601
     status: LotStatus;
 }
@@ -79,4 +81,47 @@ export interface UserResponseDto {
     role: string;
     isBanned: boolean;
     createdAt: string;
+}
+
+export interface LotCreatedEvent {
+    lotId: string;
+    creatorId: string;
+    creatorUsername: string;
+    title: string;
+    startPrice: number;
+    endsAt: string;
+    createdAt: string;
+}
+
+export interface BidPlacedEvent {
+    lotId: string;
+    bidId: string;
+    userId: string;
+    username: string;
+    newPrice: number;
+    placedAt: string;
+    status: number; // 0: Pending, 1: Accepted, 2: Rejected
+}
+
+export interface LotFinishedEvent {
+    lotId: string;
+    creatorId: string;
+    winnerId?: string;
+    finalPrice: number;
+    title: string;
+    finishedAt: string;
+}
+
+export interface WalletBalanceChangedEvent {
+    userId: string;
+    availableBalance: number;
+    reservedBalance: number;
+    updatedAt: string;
+}
+
+export interface PagedResult<T> {
+    items: T[];
+    totalCount: number;
+    page: number;
+    pageSize: number;
 }

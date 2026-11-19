@@ -3,7 +3,6 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { LotResponseDto } from '../types';
 import { LotCard } from '../components/LotCard';
-import { Link } from 'react-router-dom';
 import { SlotMachine } from '../components/SlotMachine.tsx';
 import { formatMoney } from '../utils/format.ts';
 
@@ -23,12 +22,6 @@ export function ProfilePage() {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-            <div>
-                <Link to="/" className="back-link">
-                    ← Ко всем лотам
-                </Link>
-            </div>
-
             <div className="grid">
                 <div className="card">
                     <h2>Мой профиль</h2>

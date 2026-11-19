@@ -31,6 +31,12 @@ export function LotCard({ lot }: Props) {
                         {lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
                     </span>
                 </div>
+                <div>
+                    <span className="muted">Продавец</span>
+                    <span className="mono" style={{ color: 'var(--muted)' }}>
+                        @{lot.creatorUsername}
+                    </span>
+                </div>
             </div>
         </Link>
     );

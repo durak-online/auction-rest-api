@@ -1,17 +1,21 @@
 import {useCallback, useEffect, useState} from 'react';
-import {Link, useParams} from 'react-router-dom';
+import {useParams} from 'react-router-dom';
 import {api} from '../api/client';
 import {BidForm} from '../components/BidForm';
 import {BidList} from '../components/BidList';
 import {Timer} from '../components/Timer';
-import {type BidResponseDto, type LotResponseDto, LotStatus} from '../types';
+import {
+    type BidPlacedEvent,
+    type BidResponseDto, type BidStatus,
+    type LotFinishedEvent,
+    type LotResponseDto,
+    LotStatus
+} from '../types';
 import {useAuth} from '../context/AuthContext';
-
-const POLL_INTERVAL_MS = 3000;
 
 export function LotDetailPage() {
     const {id} = useParams<{ id: string }>();
-    const {user, refreshWallet} = useAuth();
+    const {user, refreshWallet, connection} = useAuth();
     const lotId = id!;
 
     const [lot, setLot] = useState<LotResponseDto | null>(null);
@@ -38,12 +42,49 @@ export function LotDetailPage() {
         };
 
         void load();
-        const timer = setInterval(() => void load(), POLL_INTERVAL_MS);
-        return () => {
-            active = false;
-            clearInterval(timer);
-        };
+        return () => { active = false; };
     }, [lotId, refreshKey]);
+
+    useEffect(() => {
+        if (!connection) return;
+
+        connection.invoke('JoinLotGroup', lotId).catch(console.error);
+
+        const handleBid = (evt: BidPlacedEvent) => {
+            if (evt.lotId !== lotId) return;
+
+            setLot(prev => prev ? { ...prev, currentPrice: evt.newPrice, leaderUserId: evt.userId, leaderUsername: evt.username } : prev);
+
+            const newBid: BidResponseDto = {
+                bidId: evt.bidId,
+                lotId: evt.lotId,
+                amount: evt.newPrice,
+                username: evt.username,
+                placedAt: evt.placedAt,
+                status: evt.status as BidStatus
+            };
+            setBids(prev => [newBid, ...prev]);
+
+            if (evt.userId === user?.userId) {
+                void refreshWallet();
+            }
+        };
+
+        const handleFinish = (evt: LotFinishedEvent) => {
+            if (evt.lotId === lotId) {
+                reload();
+            }
+        };
+
+        connection.on('BidPlaced', handleBid);
+        connection.on('LotFinished', handleFinish);
+
+        return () => {
+            connection.invoke('LeaveLotGroup', lotId).catch(console.error);
+            connection.off('BidPlaced', handleBid);
+            connection.off('LotFinished', handleFinish);
+        };
+    }, [connection, lotId, user, refreshWallet, reload]);
 
     const handleCancel = async () => {
         if (!confirm('Вы уверены? Если лот активен — ставки разморозятся. Если завершён — деньги вернутся покупателю, а у продавца спишутся.')) return;
@@ -58,8 +99,6 @@ export function LotDetailPage() {
 
     return (
         <div className="lot-view">
-            <Link to="/" className="back-link">← Все лоты</Link>
-
             {error && <div className="error">Ошибка: {error}</div>}
             {!lot && !error && <p className="muted">Загрузка…</p>}
 
@@ -87,6 +126,10 @@ export function LotDetailPage() {
                             <Stat
                                 label="Лидер"
                                 value={lot.leaderUsername ? `@${lot.leaderUsername}` : '—'}
+                            />
+                            <Stat
+                                label="Продавец"
+                                value={`@${lot.creatorUsername}`}
                             />
                             <Stat
                                 label="Статус"

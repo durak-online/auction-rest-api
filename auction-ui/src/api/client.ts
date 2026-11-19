@@ -5,7 +5,7 @@ import type {
     BetResultDto,
     BidResponseDto,
     CreateLotDto,
-    LotResponseDto,
+    LotResponseDto, PagedResult,
     PlaceBidRequestDto,
     UserResponseDto,
     WalletResponseDto,
@@ -64,8 +64,11 @@ export const api = {
     getLot: (id: string) =>
         http.get<LotResponseDto>(`/lots/${id}`).then((r) => r.data),
 
-    getAllLots: () =>
-        http.get<LotResponseDto[]>('/lots').then((r) => r.data),
+    getActiveLots: (page: number = 1, pageSize: number = 20) =>
+        http.get<PagedResult<LotResponseDto>>(`/lots/active?page=${page}&pageSize=${pageSize}`).then((r) => r.data),
+
+    getFinishedLots: (page: number = 1, pageSize: number = 20) =>
+        http.get<PagedResult<LotResponseDto>>(`/lots/finished?page=${page}&pageSize=${pageSize}`).then((r) => r.data),
 
     getWonLots: () =>
         http.get<LotResponseDto[]>('/lots/won').then((r) => r.data),
