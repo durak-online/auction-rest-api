@@ -10,6 +10,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
@@ -19,6 +20,15 @@ namespace Auction.Tests.Controllers;
 [TestFixture]
 public sealed class AdminControllerTests
 {
+    private static readonly CancellationToken Ct = CancellationToken.None;
+
+    private Mock<IUserRepository> userRepo = null!;
+    private Mock<ILotRepository> lotRepo = null!;
+    private Mock<IWalletRepository> walletRepo = null!;
+    private IMapper mapper = null!;
+    private AuctionDbContext db = null!;
+    private AdminController sut = null!;
+
     [SetUp]
     public void SetUp()
     {
@@ -29,9 +39,9 @@ public sealed class AdminControllerTests
         var config = new MapperConfiguration(cfg => cfg.AddProfile<UserProfile>(), NullLoggerFactory.Instance);
         mapper = config.CreateMapper();
 
-        // In-Memory БД для симуляции db.SaveChangesAsync() внутри контроллера
         var dbOptions = new DbContextOptionsBuilder<AuctionDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         db = new AuctionDbContext(dbOptions);
 
@@ -67,15 +77,6 @@ public sealed class AdminControllerTests
     {
         db.Dispose();
     }
-
-    private static readonly CancellationToken Ct = CancellationToken.None;
-
-    private Mock<IUserRepository> userRepo = null!;
-    private Mock<ILotRepository> lotRepo = null!;
-    private Mock<IWalletRepository> walletRepo = null!;
-    private IMapper mapper = null!;
-    private AuctionDbContext db = null!;
-    private AdminController sut = null!;
 
     [Test]
     public async Task GetUsers_ReturnsMappedUsers()
@@ -130,7 +131,6 @@ public sealed class AdminControllerTests
         result.Value.Should().Be("Лот уже отменен");
     }
 
-
     [Test]
     public async Task ToggleBan_TargetIsAdmin_ReturnsBadRequest()
     {
@@ -164,6 +164,7 @@ public sealed class AdminControllerTests
         };
         db.Lots.Add(lot);
         await db.SaveChangesAsync();
+
         lotRepo.Setup(x => x.GetByIdAsync(lotId, Ct)).ReturnsAsync(lot);
         walletRepo.Setup(x => x.ReleaseReservedAsync(leaderId, 1500m, Ct)).Returns(Task.CompletedTask);
 

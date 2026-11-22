@@ -1,12 +1,11 @@
-﻿using FluentAssertions;
-using Auction.Domain.Models;
+﻿using Auction.Domain.Models;
 using Auction.Infrastructure;
+using Auction.Infrastructure.Repositories;
 using Auction.Tests.Fixtures;
-using NUnit.Framework;
-using Auction.Domain.Abstractions;
+using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Auction.Infrastructure.Repositories;
+using NUnit.Framework;
 
 namespace Auction.Tests.Infrastructure;
 
@@ -26,7 +25,7 @@ public sealed class LotRepositoryTests
     public void SetUp()
     {
         dbOptions = new DbContextOptionsBuilder<AuctionDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Уникальная БД для каждого теста
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
         db = new AuctionDbContext(dbOptions);
@@ -40,11 +39,30 @@ public sealed class LotRepositoryTests
         db.Dispose();
     }
 
+    private async Task<Lot> SeedLotAsync(Lot lot)
+    {
+        if (!db.Users.Local.Any(u => u.Id == lot.CreatorUserId) &&
+            !await db.Users.AnyAsync(u => u.Id == lot.CreatorUserId, Ct))
+        {
+            db.Users.Add(new User { Id = lot.CreatorUserId, Username = $"creator_{lot.CreatorUserId:N}" });
+        }
+
+        if (lot.LeaderUserId.HasValue &&
+            !db.Users.Local.Any(u => u.Id == lot.LeaderUserId.Value) &&
+            !await db.Users.AnyAsync(u => u.Id == lot.LeaderUserId.Value, Ct))
+        {
+            db.Users.Add(new User { Id = lot.LeaderUserId.Value, Username = $"leader_{lot.LeaderUserId.Value:N}" });
+        }
+
+        await lotRepo.CreateAsync(lot, Ct);
+        return lot;
+    }
+
     [Test]
     public async Task Create_AddsLot()
     {
         var lot = LotBuilder.Active();
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var result = await lotRepo.GetByIdAsync(lot.Id, Ct);
         result.Should().NotBeNull();
@@ -62,7 +80,7 @@ public sealed class LotRepositoryTests
     public async Task TryPlaceBid_ValidBid_Accepts()
     {
         var lot = LotBuilder.Active(startPrice: 1000m);
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var result = await lotRepo.TryPlaceBidAsync(lot.Id, Guid.NewGuid(), DefaultUserId, 1500m, Ct);
 
@@ -74,13 +92,14 @@ public sealed class LotRepositoryTests
     public async Task TryPlaceBid_UpdatesLotState()
     {
         var lot = LotBuilder.Active(startPrice: 1000m);
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         await lotRepo.TryPlaceBidAsync(lot.Id, Guid.NewGuid(), DefaultUserId, 1500m, Ct);
-        
+
         await using var verifyDb = new AuctionDbContext(dbOptions);
         var updated = await verifyDb.Lots.FindAsync(lot.Id);
-        
+
+        updated.Should().NotBeNull();
         updated!.CurrentPrice.Should().Be(1500m);
         updated.LeaderUserId.Should().Be(DefaultUserId);
         updated.LastUpdated.Should().Be(clock.UtcNow);
@@ -90,19 +109,19 @@ public sealed class LotRepositoryTests
     public async Task TryPlaceBid_LotExpired_Rejects()
     {
         var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var result = await lotRepo.TryPlaceBidAsync(lot.Id, Guid.NewGuid(), DefaultUserId, 1500m, Ct);
 
         result.Accepted.Should().BeFalse();
     }
 
-    [TestCase(1000)] 
-    [TestCase(999)]  
+    [TestCase(1000)]
+    [TestCase(999)]
     public async Task TryPlaceBid_BidNotHigher_Rejects(decimal amount)
     {
         var lot = LotBuilder.Active(startPrice: 1000m);
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var result = await lotRepo.TryPlaceBidAsync(lot.Id, Guid.NewGuid(), DefaultUserId, amount, Ct);
 
@@ -115,10 +134,10 @@ public sealed class LotRepositoryTests
         var expired = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
         var active = LotBuilder.Active(endsAt: clock.UtcNow.AddMinutes(1));
         var finished = LotBuilder.Finished(Guid.NewGuid());
-        
-        await lotRepo.CreateAsync(expired, Ct);
-        await lotRepo.CreateAsync(active, Ct);
-        await lotRepo.CreateAsync(finished, Ct);
+
+        await SeedLotAsync(expired);
+        await SeedLotAsync(active);
+        await SeedLotAsync(finished);
 
         var result = await lotRepo.GetExpiredActiveAsync(10, Ct);
 
@@ -129,7 +148,7 @@ public sealed class LotRepositoryTests
     public async Task MarkFinished_SetsWinnerAndStatus()
     {
         var lot = LotBuilder.Active(startPrice: 1000m);
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var acquired = await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
         acquired.Should().BeTrue();
@@ -138,6 +157,7 @@ public sealed class LotRepositoryTests
         finished.Should().BeTrue();
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Finished);
         updated.CurrentPrice.Should().Be(2500m);
         updated.LeaderUserId.Should().Be(DefaultUserId);
@@ -147,10 +167,10 @@ public sealed class LotRepositoryTests
     public async Task TryAcquireLease_AlreadyLeased_ReturnsFalse()
     {
         var lot = LotBuilder.Active();
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
-        
+
         var second = await lotRepo.TryAcquireLeaseAsync(lot.Id, "worker-2", TimeSpan.FromSeconds(10), Ct);
 
         second.Should().BeFalse();
@@ -160,7 +180,7 @@ public sealed class LotRepositoryTests
     public async Task ReleaseLease_ByOwner_Releases()
     {
         var lot = LotBuilder.Active();
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         await lotRepo.TryAcquireLeaseAsync(lot.Id, DefaultWorkerName, TimeSpan.FromSeconds(10), Ct);
         await lotRepo.ReleaseLeaseAsync(lot.Id, DefaultWorkerName, Ct);
@@ -173,16 +193,13 @@ public sealed class LotRepositoryTests
     [Test]
     public async Task GetWonLots_ReturnsOnlyFinishedLotsForLeader()
     {
-        var user = new User { Id = DefaultUserId, Username = "test" };
-        db.Users.Add(user);
-        
         var wonLot = LotBuilder.Finished(Guid.NewGuid(), leaderUserId: DefaultUserId);
-        var lostLot = LotBuilder.Finished(Guid.NewGuid(), leaderUserId: Guid.NewGuid()); // Чужой
-        var activeLot = LotBuilder.Active(leaderUserId: DefaultUserId); // Ещё не завершён
-        
-        await lotRepo.CreateAsync(wonLot, Ct);
-        await lotRepo.CreateAsync(lostLot, Ct);
-        await lotRepo.CreateAsync(activeLot, Ct);
+        var lostLot = LotBuilder.Finished(Guid.NewGuid(), leaderUserId: Guid.NewGuid());
+        var activeLot = LotBuilder.Active(leaderUserId: DefaultUserId);
+
+        await SeedLotAsync(wonLot);
+        await SeedLotAsync(lostLot);
+        await SeedLotAsync(activeLot);
 
         var won = await lotRepo.GetWonLotsAsync(DefaultUserId, Ct);
 

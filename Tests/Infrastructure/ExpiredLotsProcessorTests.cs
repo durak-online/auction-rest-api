@@ -9,6 +9,7 @@ using Auction.Worker;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -19,23 +20,12 @@ namespace Auction.Tests.Infrastructure;
 [TestFixture]
 public sealed class ExpiredLotsProcessorTests
 {
-    private static readonly CancellationToken Ct = CancellationToken.None;
-    private const string Owner = "worker-A";
-    private const string OtherOwner = "worker-B";
-
-    private DbContextOptions<AuctionDbContext> dbOptions = null!;
-    private AuctionDbContext db = null!;
-    private EfLotRepository lotRepo = null!;
-    private Mock<IWalletRepository> walletRepo = null!;
-    private FakeClock clock = null!;
-    private ExpiredLotsProcessor sut = null!;
-    private Mock<IPublishEndpoint> publishEndpointMock = null!;
-
     [SetUp]
     public void SetUp()
     {
         dbOptions = new DbContextOptionsBuilder<AuctionDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Уникальная БД для каждого теста
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
 
         db = new AuctionDbContext(dbOptions);
@@ -48,7 +38,7 @@ public sealed class ExpiredLotsProcessorTests
         {
             ExpiredLotsBatchSize = 100,
             LeaseTtlSeconds = 10,
-            ExpiredLotsScanIntervalSeconds = 5,
+            ExpiredLotsScanIntervalSeconds = 5
         });
 
         sut = new ExpiredLotsProcessor(
@@ -60,11 +50,44 @@ public sealed class ExpiredLotsProcessorTests
             publishEndpointMock.Object);
     }
 
+    [TearDown]
+    public void TearDown()
+    {
+        db.Dispose();
+    }
+
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private const string Owner = "worker-A";
+    private const string OtherOwner = "worker-B";
+
+    private DbContextOptions<AuctionDbContext> dbOptions = null!;
+    private AuctionDbContext db = null!;
+    private EfLotRepository lotRepo = null!;
+    private Mock<IWalletRepository> walletRepo = null!;
+    private FakeClock clock = null!;
+    private ExpiredLotsProcessor sut = null!;
+    private Mock<IPublishEndpoint> publishEndpointMock = null!;
+
+    private async Task<Lot> SeedLotAsync(Lot lot)
+    {
+        if (!db.Users.Local.Any(u => u.Id == lot.CreatorUserId) &&
+            !await db.Users.AnyAsync(u => u.Id == lot.CreatorUserId, Ct))
+            db.Users.Add(new User { Id = lot.CreatorUserId, Username = $"creator_{lot.CreatorUserId:N}" });
+
+        if (lot.LeaderUserId.HasValue &&
+            !db.Users.Local.Any(u => u.Id == lot.LeaderUserId.Value) &&
+            !await db.Users.AnyAsync(u => u.Id == lot.LeaderUserId.Value, Ct))
+            db.Users.Add(new User { Id = lot.LeaderUserId.Value, Username = $"leader_{lot.LeaderUserId.Value:N}" });
+
+        await lotRepo.CreateAsync(lot, Ct);
+        return lot;
+    }
+
     [Test]
     public async Task ProcessBatch_NoExpiredLots_ReturnsZero()
     {
         var active = LotBuilder.Active(endsAt: clock.UtcNow.AddMinutes(5));
-        await lotRepo.CreateAsync(active, Ct);
+        await SeedLotAsync(active);
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
@@ -90,21 +113,36 @@ public sealed class ExpiredLotsProcessorTests
             leaderUserId: bidderId,
             creatorUserId: creatorId,
             endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         walletRepo.Setup(x => x.CommitReservedAsync(bidderId, 1500m, Ct)).Returns(Task.CompletedTask);
         walletRepo.Setup(x => x.DepositAsync(creatorId, 1500m, Ct)).Returns(Task.CompletedTask);
+        walletRepo.Setup(x => x.GetByUserIdAsync(bidderId, Ct))
+            .ReturnsAsync(new Wallet { UserId = bidderId, AvailableBalance = 3500m, ReservedBalance = 0m });
+        walletRepo.Setup(x => x.GetByUserIdAsync(creatorId, Ct))
+            .ReturnsAsync(new Wallet { UserId = creatorId, AvailableBalance = 6500m, ReservedBalance = 0m });
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
 
         publishEndpointMock.Verify(x => x.Publish(
-            It.Is<LotFinishedEvent>(e => e.LotId == lot.Id && e.FinalPrice == 1500m),
-            It.IsAny<CancellationToken>()),
+                It.Is<LotFinishedEvent>(e => e.LotId == lot.Id && e.FinalPrice == 1500m && e.WinnerId == bidderId),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        publishEndpointMock.Verify(x => x.Publish(
+                It.Is<WalletBalanceChangedEvent>(e => e.UserId == bidderId),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        publishEndpointMock.Verify(x => x.Publish(
+                It.Is<WalletBalanceChangedEvent>(e => e.UserId == creatorId),
+                It.IsAny<CancellationToken>()),
             Times.Once);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Finished);
         updated.LeaderUserId.Should().Be(bidderId);
         updated.CurrentPrice.Should().Be(1500m);
@@ -120,25 +158,27 @@ public sealed class ExpiredLotsProcessorTests
         var lot = LotBuilder.Active(
             startPrice: 1000m,
             endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Finished);
         updated.LeaderUserId.Should().BeNull();
+
+        publishEndpointMock.Verify(x => x.Publish(
+                It.Is<LotFinishedEvent>(e => e.LotId == lot.Id && e.WinnerId == null),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Test]
     public async Task ProcessBatch_MultipleExpiredLots_FinishesAll()
     {
-        for (int i = 0; i < 5; i++)
-        {
-            await lotRepo.CreateAsync(
-                LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)), Ct);
-        }
+        for (var i = 0; i < 5; i++) await SeedLotAsync(LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)));
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
@@ -149,11 +189,12 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_NotYetExpired_Skips()
     {
         var active = LotBuilder.Active(endsAt: clock.UtcNow.AddMinutes(5));
-        await lotRepo.CreateAsync(active, Ct);
+        await SeedLotAsync(active);
 
         await sut.ProcessBatchAsync(Owner, Ct);
 
         var updated = await lotRepo.GetByIdAsync(active.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Active);
     }
 
@@ -161,7 +202,7 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_AlreadyFinished_Skips()
     {
         var finished = LotBuilder.Finished(Guid.NewGuid());
-        await lotRepo.CreateAsync(finished, Ct);
+        await SeedLotAsync(finished);
 
         var result = await sut.ProcessBatchAsync(Owner, Ct);
 
@@ -172,9 +213,8 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_LotLeasedByAnother_Skips()
     {
         var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
-        // другой worker забрал лот
         await lotRepo.TryAcquireLeaseAsync(lot.Id, OtherOwner, TimeSpan.FromSeconds(10), Ct);
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
@@ -182,6 +222,7 @@ public sealed class ExpiredLotsProcessorTests
         finished.Should().Be(0);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Active);
         updated.LeaseOwner.Should().Be(OtherOwner);
     }
@@ -190,16 +231,17 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_LeaseExpired_ReclaimsAndFinishes()
     {
         var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         await lotRepo.TryAcquireLeaseAsync(lot.Id, OtherOwner, TimeSpan.FromSeconds(10), Ct);
-        clock.Add(TimeSpan.FromSeconds(11));   // lease протух
+        clock.Add(TimeSpan.FromSeconds(11));
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Finished);
     }
 
@@ -207,11 +249,12 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_AfterFinish_ReleasesLease()
     {
         var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         await sut.ProcessBatchAsync(Owner, Ct);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.LeaseOwner.Should().BeNull();
         updated.LeaseUntil.Should().BeNull();
     }
@@ -222,21 +265,17 @@ public sealed class ExpiredLotsProcessorTests
         var options = Options.Create(new ExpiredLotsWorkerOptions
         {
             ExpiredLotsBatchSize = 3,
-            LeaseTtlSeconds = 10,
+            LeaseTtlSeconds = 10
         });
         var smallBatchProcessor = new ExpiredLotsProcessor(
-            lotRepo, 
-            options, 
+            lotRepo,
+            options,
             NullLogger<ExpiredLotsProcessor>.Instance,
             walletRepo.Object,
             db,
             publishEndpointMock.Object);
 
-        for (var i = 0; i < 10; i++)
-        {
-            await lotRepo.CreateAsync(
-                LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)), Ct);
-        }
+        for (var i = 0; i < 10; i++) await SeedLotAsync(LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1)));
 
         var finished = await smallBatchProcessor.ProcessBatchAsync(Owner, Ct);
 
@@ -247,7 +286,7 @@ public sealed class ExpiredLotsProcessorTests
     public async Task ProcessBatch_CalledTwice_FinishesOnlyOnce()
     {
         var lot = LotBuilder.Active(endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var first = await sut.ProcessBatchAsync(Owner, Ct);
         var second = await sut.ProcessBatchAsync(Owner, Ct);
@@ -267,16 +306,21 @@ public sealed class ExpiredLotsProcessorTests
             leaderUserId: bidderId,
             creatorUserId: creatorId,
             endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         walletRepo.Setup(x => x.CommitReservedAsync(bidderId, 1500m, Ct)).Returns(Task.CompletedTask);
         walletRepo.Setup(x => x.DepositAsync(creatorId, 1500m, Ct)).Returns(Task.CompletedTask);
+        walletRepo.Setup(x => x.GetByUserIdAsync(bidderId, Ct))
+            .ReturnsAsync(new Wallet { UserId = bidderId, AvailableBalance = 3500m, ReservedBalance = 0m });
+        walletRepo.Setup(x => x.GetByUserIdAsync(creatorId, Ct))
+            .ReturnsAsync(new Wallet { UserId = creatorId, AvailableBalance = 6500m, ReservedBalance = 0m });
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
 
         var updated = await lotRepo.GetByIdAsync(lot.Id, Ct);
+        updated.Should().NotBeNull();
         updated!.Status.Should().Be(LotStatus.Finished);
 
         walletRepo.Verify(x => x.CommitReservedAsync(bidderId, 1500m, Ct), Times.Once);
@@ -290,13 +334,16 @@ public sealed class ExpiredLotsProcessorTests
             startPrice: 1000m,
             creatorUserId: Guid.NewGuid(),
             endsAt: clock.UtcNow.AddSeconds(-1));
-        await lotRepo.CreateAsync(lot, Ct);
+        await SeedLotAsync(lot);
 
         var finished = await sut.ProcessBatchAsync(Owner, Ct);
 
         finished.Should().Be(1);
 
-        walletRepo.Verify(x => x.CommitReservedAsync(It.IsAny<Guid>(), It.IsAny<decimal>(), It.IsAny<CancellationToken>()), Times.Never);
-        walletRepo.Verify(x => x.DepositAsync(It.IsAny<Guid>(), It.IsAny<decimal>(), It.IsAny<CancellationToken>()), Times.Never);
+        walletRepo.Verify(
+            x => x.CommitReservedAsync(It.IsAny<Guid>(), It.IsAny<decimal>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        walletRepo.Verify(x => x.DepositAsync(It.IsAny<Guid>(), It.IsAny<decimal>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }
