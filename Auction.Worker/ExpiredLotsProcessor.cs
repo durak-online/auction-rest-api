@@ -5,6 +5,9 @@ using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using MassTransit;
 using Microsoft.Extensions.Options;
+using System.Diagnostics;
+using Auction.Observability;
+using Serilog.Context;
 
 namespace Auction.Worker;
 
@@ -32,6 +35,7 @@ public sealed class ExpiredLotsProcessor(
         var batchSize = options.ExpiredLotsBatchSize;
 
         var candidates = await lots.GetExpiredActiveAsync(batchSize, ct);
+        AuctionTelemetry.SetPendingExpiredLots(candidates.Count);
 
         if (candidates.Count == 0)
             return 0;
@@ -42,12 +46,21 @@ public sealed class ExpiredLotsProcessor(
         {
             if (ct.IsCancellationRequested)
                 break;
+            
+            var sw = Stopwatch.StartNew();
+            var lotCorrelationId = candidate.Id.ToString("N");
+            
+            using var activity = AuctionTelemetry.ActivitySource.StartActivity("ProcessExpiredLot", ActivityKind.Internal);
+            activity?.SetTag("lot.id", candidate.Id.ToString());
+            activity?.SetTag("worker.owner", owner);
+            activity?.SetBaggage("correlation_id", lotCorrelationId);
+
+            using var _ = Serilog.Context.LogContext.PushProperty("CorrelationId", lotCorrelationId);
 
             var acquired = await lots.TryAcquireLeaseAsync(candidate.Id, owner, leaseTtl, ct);
             if (!acquired)
             {
-                logger.LogDebug(
-                    "Lot {LotId} is leased by another worker, skipping", candidate.Id);
+                activity?.SetTag("lease.acquired", false);
                 continue;
             }
 
@@ -117,14 +130,16 @@ public sealed class ExpiredLotsProcessor(
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
-                logger.LogInformation(
-                    "Lot {LotId} finished. Winner={WinnerId}, Price={Price}",
-                    candidate.Id, candidate.LeaderUserId, candidate.CurrentPrice);
+                sw.Stop();
+                AuctionTelemetry.LotFinishDurationSeconds.Record(sw.Elapsed.TotalSeconds);
+                AuctionTelemetry.LotsFinishedTotal.Add(1,
+                    new KeyValuePair<string, object?>("has_winner", candidate.LeaderUserId.HasValue));
 
                 finished++;
             }
             catch (Exception ex)
             {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
                 logger.LogError(ex, "Failed to finish lot {LotId}", candidate.Id);
             }
             finally
@@ -132,7 +147,8 @@ public sealed class ExpiredLotsProcessor(
                 await lots.ReleaseLeaseAsync(candidate.Id, owner, ct);
             }
         }
-
+        
+        AuctionTelemetry.SetPendingExpiredLots(Math.Max(0, candidates.Count - finished));
         return finished;
     }
 }

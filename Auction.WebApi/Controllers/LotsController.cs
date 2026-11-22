@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Diagnostics;
+using Auction.Observability;
 
 namespace Auction.WebApi.Controllers;
 
@@ -64,6 +66,7 @@ public sealed class LotsController(
         try
         {
             await lots.CreateAsync(lot, ct);
+            AuctionTelemetry.LotsCreatedTotal.Add(1);
             logger.LogInformation(
                 "Lot created. LotId={LotId}, Title={Title}, StartPrice={StartPrice}, EndsAt={EndsAt}",
                 lot.Id, lot.Title, lot.StartPrice, lot.EndsAt);
@@ -128,7 +131,12 @@ public sealed class LotsController(
         {
             return BadRequest("Вы не можете делать ставки на свой собственный лот.");
         }
-
+        
+        using var activity = AuctionTelemetry.ActivitySource.StartActivity("PlaceBid");
+        activity?.SetTag("lot.id", id.ToString());
+        activity?.SetTag("bid.amount", request.Amount);
+        activity?.SetTag("user.id", userId.ToString());
+        
         var isAlreadyLeader = lot.LeaderUserId == userId;
         var oldLeaderId = lot.LeaderUserId;
         var oldPrice = lot.CurrentPrice;
@@ -163,6 +171,8 @@ public sealed class LotsController(
             };
 
             var result = await lots.TryPlaceBidAsync(id, bid.Id, userId, request.Amount, ct);
+            AuctionTelemetry.BidsTotal.Add(1, new KeyValuePair<string, object?>("status", result.Accepted ? "accepted" : "rejected"));
+            activity?.SetTag("bid.accepted", result.Accepted);
 
             bid.Status = result.Accepted ? BidStatus.Accepted : BidStatus.Rejected;
 

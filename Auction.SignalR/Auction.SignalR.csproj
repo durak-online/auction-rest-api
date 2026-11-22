@@ -10,12 +10,13 @@
     <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.12" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
-    <PackageReference Include="Serilog.AspNetCore" Version="11.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Auction.Contracts\Auction.Contracts.csproj" />
     <ProjectReference Include="..\Auction.Infrastructure\Auction.Infrastructure.csproj" />
+    <ProjectReference Include="..\Auction.Observability\Auction.Observability.csproj" />
   </ItemGroup>
 
 </Project>

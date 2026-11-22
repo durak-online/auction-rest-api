@@ -1,11 +1,23 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Auction.Observability;
 
 namespace Auction.SignalR.Hubs;
 
 [Authorize]
 public class AuctionHub : Hub
 {
+    public override Task OnConnectedAsync()
+    {
+        AuctionTelemetry.SignalRActiveConnections.Add(1);
+        return base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        AuctionTelemetry.SignalRActiveConnections.Add(-1);
+        return base.OnDisconnectedAsync(exception);
+    }
     public async Task JoinLotsGroup()
     {
         await Groups.AddToGroupAsync(Context.ConnectionId, "lots");

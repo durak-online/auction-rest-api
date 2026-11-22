@@ -6,8 +6,13 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using System.Text;
+using Auction.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddAuctionObservability(
+    serviceName: "auction-signalr",
+    includeSignalR: true);
 
 builder.Host.UseSerilog((ctx, cfg) => cfg
     .ReadFrom.Configuration(ctx.Configuration)
@@ -67,12 +72,15 @@ builder.Services.AddMassTransit(x =>
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
 
+        cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
+        cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
         // Эта строчка автоматически создаст очереди в RabbitMQ для всех AddConsumer
         cfg.ConfigureEndpoints(context);
     });
 });
 
 var app = builder.Build();
+app.UseAuctionObservability();
 
 app.UseCors();
 app.UseAuthentication();

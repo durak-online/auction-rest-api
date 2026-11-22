@@ -4,6 +4,7 @@ using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Repositories;
 using Auction.WebApi.Mapping;
+using Auction.Observability;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -15,11 +16,9 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((ctx, cfg) => cfg
-    .ReadFrom.Configuration(ctx.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day));
+builder.AddAuctionObservability(
+    serviceName: "auction-webapi",
+    includeNpgsql: true);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -42,6 +41,9 @@ builder.Services.AddMassTransit(x =>
             h.Username(builder.Configuration["RabbitMq:User"]!);
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
+        
+        cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
+        cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
     });
 });
 
@@ -127,6 +129,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
 }));
 
 var app = builder.Build();
+
+app.UseAuctionObservability();
 
 app.UseSerilogRequestLogging(options =>
 {

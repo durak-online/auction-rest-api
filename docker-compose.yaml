@@ -28,13 +28,75 @@
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: auction_rabbitmq
+    command: sh -c "rabbitmq-plugins enable --offline rabbitmq_prometheus && rabbitmq-server"
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
     ports:
       - "5672:5672"   # Порт для подключения приложений (MassTransit)
       - "15672:15672" # Порт для веб-панели управления
+      - "15692:15692" # Prometheus метрики очередей RabbitMQ
     restart: unless-stopped
+    
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: auction_jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: auction_prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"   # Prometheus UI
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: auction_elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: auction_kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    restart: unless-stopped
+
+# Когда вынесем сервисе в докер, если такое будет
+#  filebeat:
+#    image: docker.elastic.co/beats/filebeat:8.15.0
+#    container_name: auction_filebeat
+#    user: root
+#    volumes:
+#      - ./monitoring/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+#      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+#      - /var/run/docker.sock:/var/run/docker.sock:ro
+#    depends_on:
+#      - elasticsearch
+#    restart: unless-stopped
 
 volumes:
   postgres_data:
+  es_data:

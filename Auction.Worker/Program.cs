@@ -3,11 +3,16 @@ using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Repositories;
 using Auction.Worker;
+using Auction.Observability;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddAuctionObservability(
+    serviceName: "auction-worker",
+    includeNpgsql: true);
 
 builder.Host.UseSerilog((ctx, cfg) => cfg
     .ReadFrom.Configuration(ctx.Configuration)
@@ -48,6 +53,8 @@ builder.Services.AddMassTransit(x =>
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
 
+        cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
+        cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
         cfg.ConfigureEndpoints(context);
     });
 });
@@ -56,5 +63,6 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.UseAuctionObservability();
 
 app.Run();

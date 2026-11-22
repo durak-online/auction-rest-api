@@ -1,0 +1,126 @@
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Serilog;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
+
+namespace Auction.Observability;
+
+public static class ObservabilityExtensions
+{
+    public static WebApplicationBuilder AddAuctionObservability(
+        this WebApplicationBuilder builder,
+        string serviceName,
+        bool includeNpgsql = true,
+        bool includeSignalR = false)
+    {
+        AuctionTelemetry.InitActivitySource(serviceName);
+
+        // Serilog -> JSON
+        var useJsonLogs = builder.Configuration.GetValue("Telemetry:JsonLogs", true);
+
+        builder.Host.UseSerilog((ctx, cfg) =>
+        {
+            cfg.ReadFrom.Configuration(ctx.Configuration)
+               .Enrich.FromLogContext()
+               .Enrich.WithProperty("Service", serviceName)
+               .Enrich.With<ActivityEnricher>();
+
+            if (useJsonLogs)
+                cfg.WriteTo.Console(new RenderedCompactJsonFormatter());
+            else
+                cfg.WriteTo.Console(outputTemplate:
+                    "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] [TraceId={TraceId} Corr={CorrelationId}] {Message:lj}{NewLine}{Exception}");
+        });
+
+        // racing -> Jaeger, Metrics -> Prometheus
+        var otlpEndpoint = builder.Configuration["Telemetry:OtlpEndpoint"]
+                           ?? builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]
+                           ?? "http://localhost:4318";
+
+        builder.Services.AddOpenTelemetry()
+            .ConfigureResource(r => r
+                .AddService(
+                    serviceName: serviceName,
+                    serviceVersion: "1.0.0",
+                    serviceInstanceId: Environment.MachineName))
+            .WithTracing(tracing =>
+            {
+                tracing
+                    .AddSource(serviceName)
+                    .AddSource("MassTransit")
+                    .AddAspNetCoreInstrumentation(opts =>
+                    {
+                        opts.RecordException = true;
+                        opts.Filter = ctx =>
+                            !ctx.Request.Path.StartsWithSegments("/metrics") &&
+                            !ctx.Request.Path.StartsWithSegments("/health");
+                    })
+                    .AddHttpClientInstrumentation(opts => opts.RecordException = true);
+
+                if (includeNpgsql)
+                    tracing.AddNpgsql();
+
+                if (includeSignalR)
+                    tracing.AddSource("Microsoft.AspNetCore.SignalR.Server");
+
+                tracing.AddOtlpExporter(opt =>
+                {
+                    opt.Endpoint = new Uri($"{otlpEndpoint.TrimEnd('/')}/v1/traces");
+                    opt.Protocol = OtlpExportProtocol.HttpProtobuf;
+                    opt.HttpClientFactory = () => new HttpClient(new SocketsHttpHandler
+                    {
+                        UseProxy = false
+                    });
+                });
+            })
+            .WithMetrics(metrics =>
+            {
+                metrics
+                    .AddMeter(AuctionTelemetry.MeterName)
+                    .AddMeter("MassTransit")
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddPrometheusExporter();
+            });
+
+        builder.Services.AddHealthChecks();
+
+        return builder;
+    }
+
+    public static WebApplication UseAuctionObservability(this WebApplication app)
+    {
+        app.UseMiddleware<CorrelationIdMiddleware>();
+
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.GetLevel = (httpContext, elapsed, ex) =>
+            {
+                if (httpContext.Request.Path.StartsWithSegments("/metrics") ||
+                    httpContext.Request.Path.StartsWithSegments("/health"))
+                    return LogEventLevel.Verbose;
+
+                if (ex != null || httpContext.Response.StatusCode >= 500)
+                    return LogEventLevel.Error;
+
+                if (httpContext.Response.StatusCode >= 400)
+                    return LogEventLevel.Warning;
+
+                return elapsed > 500 ? LogEventLevel.Information : LogEventLevel.Verbose;
+            };
+        });
+
+        app.MapPrometheusScrapingEndpoint("/metrics");
+        app.MapHealthChecks("/health");
+
+        return app;
+    }
+}
