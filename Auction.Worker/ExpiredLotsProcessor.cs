@@ -113,7 +113,8 @@ public sealed class ExpiredLotsProcessor(
                     FinalPrice = candidate.CurrentPrice,
                     FinishedAt = DateTimeOffset.UtcNow
                 }, ct);
-
+                
+                await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
                 logger.LogInformation(

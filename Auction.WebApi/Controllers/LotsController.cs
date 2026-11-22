@@ -60,6 +60,7 @@ public sealed class LotsController(
             CreatorUserId = userId,
         };
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
             await lots.CreateAsync(lot, ct);
@@ -81,13 +82,14 @@ public sealed class LotsController(
                 (LotStatusContract)LotStatus.Active
             ), ct);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = lot.Id },
-                response);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
+            return CreatedAtAction(nameof(GetById), new { id = lot.Id }, response);
         }
         catch (InvalidOperationException)
         {
+            await transaction.RollbackAsync(ct);
             return BadRequest($"Lot {lot.Id} already exists");
         }
     }
@@ -210,8 +212,6 @@ public sealed class LotsController(
 
             await bids.CreateAsync(bid, ct);
 
-            await transaction.CommitAsync(ct);
-
             await publishEndpoint.Publish(new BidPlacedEvent
             {
                 LotId = id,
@@ -222,6 +222,10 @@ public sealed class LotsController(
                 PlacedAt = bid.PlacedAt,
                 Status = (BidStatusContract)bid.Status
             }, ct);
+            
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            
             return Ok(mapper.Map<BidResponseDto>(bid));
         }
         catch (DbUpdateConcurrencyException ex)
