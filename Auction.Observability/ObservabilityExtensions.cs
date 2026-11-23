@@ -20,17 +20,25 @@ public static class ObservabilityExtensions
         bool includeNpgsql = true,
         bool includeSignalR = false)
     {
+        DotEnvLoader.LoadFromParents();
+        builder.Configuration.AddEnvironmentVariables();
+        
         AuctionTelemetry.InitActivitySource(serviceName);
 
-        // Serilog -> JSON
         var useJsonLogs = builder.Configuration.GetValue("Telemetry:JsonLogs", true);
 
         builder.Host.UseSerilog((ctx, cfg) =>
         {
-            cfg.ReadFrom.Configuration(ctx.Configuration)
-               .Enrich.FromLogContext()
-               .Enrich.WithProperty("Service", serviceName)
-               .Enrich.With<ActivityEnricher>();
+            cfg.MinimumLevel.Information()
+                .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+                .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+                .MinimumLevel.Override("System", LogEventLevel.Warning)
+                .MinimumLevel.Override("MassTransit", LogEventLevel.Information)
+                .MinimumLevel.Override("Auction", LogEventLevel.Debug)
+                .ReadFrom.Configuration(ctx.Configuration)
+                .Enrich.FromLogContext()
+                .Enrich.WithProperty("Service", serviceName)
+                .Enrich.With<ActivityEnricher>();
 
             if (useJsonLogs)
                 cfg.WriteTo.Console(new RenderedCompactJsonFormatter());
@@ -39,11 +47,10 @@ public static class ObservabilityExtensions
                     "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] [TraceId={TraceId} Corr={CorrelationId}] {Message:lj}{NewLine}{Exception}");
         });
 
-        // racing -> Jaeger, Metrics -> Prometheus
         var otlpEndpoint = builder.Configuration["Telemetry:OtlpEndpoint"]
                            ?? builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]
                            ?? "http://localhost:4318";
-
+        
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(r => r
                 .AddService(
