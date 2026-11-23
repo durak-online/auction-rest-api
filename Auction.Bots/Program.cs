@@ -7,10 +7,14 @@ using Serilog;
 using Serilog.Extensions.Logging;
 
 Log.Logger = new LoggerConfiguration()
-    //.MinimumLevel.Debug()
     .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day)
     .CreateLogger();
+
+var apiUrl = Environment.GetEnvironmentVariable("API_URL") ?? "http://localhost:5000";
+var rabbitHost = Environment.GetEnvironmentVariable("RabbitMq__Host") ?? "localhost";
+var rabbitUser = Environment.GetEnvironmentVariable("RabbitMq__User") ?? "guest";
+var rabbitPass = Environment.GetEnvironmentVariable("RabbitMq__Password") ?? "guest";
+var botCount = int.TryParse(Environment.GetEnvironmentVariable("BOT_COUNT"), out var bc) ? bc : 5;
 
 var services = new ServiceCollection();
 
@@ -28,13 +32,12 @@ services.AddMassTransit(x =>
     x.AddConsumer<BidPlacedBotConsumer>();
     x.AddConsumer<WalletBalanceChangedBotEvent>();
 
-    // это всё прокинуть бы через .env
     x.UsingRabbitMq((context, cfg) =>
     {
-        cfg.Host("localhost", "/", h =>
+        cfg.Host(rabbitHost, "/", h =>
         {
-            h.Username("guest");
-            h.Password("guest");
+            h.Username(rabbitUser);
+            h.Password(rabbitPass);
         });
         cfg.ConfigureEndpoints(context);
     });
@@ -44,13 +47,13 @@ var provider = services.BuildServiceProvider();
 var bus = provider.GetRequiredService<IBusControl>();
 await bus.StartAsync();
 
-var apiUrl = "http://localhost:5000";
-var botCount = 5;
 var store = provider.GetRequiredService<BotStateStore>();
 
-Log.Information($"Запуск {botCount} ботов...");
+Log.Information("Запуск {Count} ботов с сервером {Url}...", botCount, apiUrl);
 
 using var cts = new CancellationTokenSource();
+
+AppDomain.CurrentDomain.ProcessExit += (s, e) => cts.Cancel();
 
 var botTasks = Enumerable.Range(1, botCount)
     .Select(i =>
@@ -61,10 +64,5 @@ var botTasks = Enumerable.Range(1, botCount)
     })
     .ToArray();
 
-Log.Information("Боты запущены. Нажмите любую клавишу для остановки...");
-Console.ReadKey();
-
-cts.Cancel();
-Log.Information("Остановка ботов...");
+Log.Information("Боты запущены.");
 await Task.WhenAll(botTasks);
-Log.Information("Боты успешно остановлены.");

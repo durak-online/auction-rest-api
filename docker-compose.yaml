@@ -3,26 +3,32 @@
     image: postgres:18-alpine
     container_name: auction_postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: auction_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-auction_db}
       PGDATA: /var/lib/postgresql/18/docker
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-auction_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   pgadmin:
     image: dpage/pgadmin4
     container_name: auction_pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@auction.com 
+      PGADMIN_DEFAULT_EMAIL: admin@auction.com
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
       - "5050:80"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   rabbitmq:
@@ -30,23 +36,28 @@
     container_name: auction_rabbitmq
     command: sh -c "rabbitmq-plugins enable --offline rabbitmq_prometheus && rabbitmq-server"
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
     ports:
-      - "5672:5672"   # Порт для подключения приложений (MassTransit)
-      - "15672:15672" # Порт для веб-панели управления
-      - "15692:15692" # Prometheus метрики очередей RabbitMQ
+      - "5672:5672"
+      - "15672:15672"
+      - "15692:15692"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
-    
+
   jaeger:
     image: jaegertracing/all-in-one:1.60
     container_name: auction_jaeger
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
-      - "16686:16686" # Jaeger UI
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
     restart: unless-stopped
 
   prometheus:
@@ -55,9 +66,7 @@
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
-      - "9090:9090"   # Prometheus UI
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "9090:9090"
     restart: unless-stopped
 
   elasticsearch:
@@ -71,6 +80,11 @@
       - "9200:9200"
     volumes:
       - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
   kibana:
@@ -81,21 +95,125 @@
     ports:
       - "5601:5601"
     depends_on:
-      - elasticsearch
+      elasticsearch:
+        condition: service_healthy
     restart: unless-stopped
 
-# Когда вынесем сервисе в докер, если такое будет
-#  filebeat:
-#    image: docker.elastic.co/beats/filebeat:8.15.0
-#    container_name: auction_filebeat
-#    user: root
-#    volumes:
-#      - ./monitoring/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
-#      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-#      - /var/run/docker.sock:/var/run/docker.sock:ro
-#    depends_on:
-#      - elasticsearch
-#    restart: unless-stopped
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.0
+    container_name: auction_filebeat
+    user: root
+    command: ["-e", "--strict.perms=false"]
+    volumes:
+      - ./monitoring/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  webapi:
+    build:
+      context: .
+      dockerfile: Auction.WebApi/Dockerfile
+    container_name: auction_webapi
+    env_file: .env
+    environment:
+      ASPNETCORE_HTTP_PORTS: "80"
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-auction_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      RabbitMq__Host: rabbitmq
+      Telemetry__OtlpEndpoint: http://jaeger:4318
+      Telemetry__JsonLogs: "true"
+    ports:
+      - "5000:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Auction.Worker/Dockerfile
+    container_name: auction_worker
+    env_file: .env
+    environment:
+      ASPNETCORE_HTTP_PORTS: "80"
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-auction_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      RabbitMq__Host: rabbitmq
+      Telemetry__OtlpEndpoint: http://jaeger:4318
+      Telemetry__JsonLogs: "true"
+    ports:
+      - "5152:80"
+    depends_on:
+      webapi:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  signalr:
+    build:
+      context: .
+      dockerfile: Auction.SignalR/Dockerfile
+    container_name: auction_signalr
+    env_file: .env
+    environment:
+      ASPNETCORE_HTTP_PORTS: "80"
+      RabbitMq__Host: rabbitmq
+      Telemetry__OtlpEndpoint: http://jaeger:4318
+      Telemetry__JsonLogs: "true"
+    ports:
+      - "5134:80"
+    depends_on:
+      webapi:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  bots:
+    build:
+      context: .
+      dockerfile: Auction.Bots/Dockerfile
+    container_name: auction_bots
+    env_file: .env
+    environment:
+      API_URL: http://webapi:80
+      RabbitMq__Host: rabbitmq
+      BOT_COUNT: "5"
+    depends_on:
+      webapi:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: auction-ui/Dockerfile
+    container_name: auction_ui
+    ports:
+      - "80:80"
+    depends_on:
+      webapi:
+        condition: service_healthy
+      signalr:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:
