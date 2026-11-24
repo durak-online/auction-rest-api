@@ -1,4 +1,4 @@
-﻿namespace Auction.Observability;
+﻿namespace Auction.Infrastructure;
 
 public static class DotEnvLoader
 {

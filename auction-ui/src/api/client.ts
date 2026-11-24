@@ -100,4 +100,10 @@ export const api = {
     
     cancelLot: (lotId: string) =>
         http.post(`/admin/lots/${lotId}/cancel`).then(r => r.data),
+
+    startBots: (count: number = 5) =>
+        http.post(`/admin/bots/start?count=${count}`).then(r => r.data),
+
+    stopBots: () =>
+        http.post('/admin/bots/stop').then(r => r.data),
 };

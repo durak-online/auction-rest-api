@@ -1,8 +1,10 @@
-﻿using Auction.Domain.Abstractions;
+﻿using Auction.Contracts.Events;
+using Auction.Domain.Abstractions;
 using Auction.Domain.Dtos;
 using Auction.Domain.Models;
 using Auction.Infrastructure;
 using AutoMapper;
+using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +19,8 @@ public class AdminController(
     IWalletRepository wallets,
     IMapper mapper,
     ILogger<AdminController> logger,
-    AuctionDbContext db) : ControllerBase
+    AuctionDbContext db,
+    IPublishEndpoint publishEndpoint) : ControllerBase
 {
     [HttpGet("users")]
     public async Task<ActionResult<IReadOnlyList<UserResponseDto>>> GetUsers(CancellationToken ct)
@@ -97,5 +100,28 @@ public class AdminController(
             logger.LogError(ex, "Failed to cancel lot {LotId}", id);
             return Problem("Не удалось отменить лот");
         }
+    }
+
+    [HttpPost("bots/start")]
+    public async Task<IActionResult> StartBots([FromQuery] int count, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await publishEndpoint.Publish(new StartBotsCommand(count), ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        logger.LogInformation("Админ запустил {Count} ботов.", count);
+        return Ok();
+    }
+
+    [HttpPost("bots/stop")]
+    public async Task<IActionResult> StopBots(CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await publishEndpoint.Publish(new StopBotsCommand());
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        logger.LogInformation("Админ остановил ботов.");
+        return Ok();
     }
 }
