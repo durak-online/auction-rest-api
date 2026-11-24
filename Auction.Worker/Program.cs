@@ -37,8 +37,6 @@ builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 builder.Services.AddMassTransit(x =>
 {
-    // по-хорошему должно сохраняться в бд, если RMQ вдруг лежит
-    // но у меня не работает, так что TODO
     x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
     {
         o.UsePostgres();

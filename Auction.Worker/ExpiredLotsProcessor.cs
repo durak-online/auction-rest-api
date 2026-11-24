@@ -121,8 +121,8 @@ public sealed class ExpiredLotsProcessor(
                 await publishEndpoint.Publish(new LotFinishedEvent
                 {
                     LotId = candidate.Id,
-                    CreatorId = candidate.CreatorUserId,
                     WinnerId = candidate.LeaderUserId,
+                    WinnerUsername = candidate.LeaderUser?.Username,
                     FinalPrice = candidate.CurrentPrice,
                     FinishedAt = DateTimeOffset.UtcNow
                 }, ct);

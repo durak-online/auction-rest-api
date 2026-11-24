@@ -112,6 +112,7 @@ public sealed class LotsController(
 
     /// <summary>Поставить ставку. Принимается только если выше текущей и торги активны.</summary>
     [HttpPost("{id:guid}/bid")]
+    [Authorize]
     public async Task<ActionResult<BidResponseDto>> PlaceBid(
         Guid id, [FromBody] PlaceBidRequestDto request, CancellationToken ct)
     {

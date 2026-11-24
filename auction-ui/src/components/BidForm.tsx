@@ -7,10 +7,9 @@ import { formatMoney } from '../utils/format.ts';
 
 interface Props {
     lot: LotResponseDto;
-    onBidPlaced: (bid: BidResponseDto) => void;
 }
 
-export function BidForm({ lot, onBidPlaced }: Props) {
+export function BidForm({ lot }: Props) {
     const suggested = Math.ceil(lot.currentPrice + 100);
     const [amount, setAmount] = useState(suggested);
     const [loading, setLoading] = useState(false);
@@ -46,7 +45,6 @@ export function BidForm({ lot, onBidPlaced }: Props) {
         try {
             const bid = await api.placeBid(lot.id, { amount });
             setLastResult(bid);
-            onBidPlaced(bid);
             await refreshWallet();
         } catch (err) {
             setError((err as Error).message);

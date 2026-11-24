@@ -23,6 +23,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
     {
         var now = clock.UtcNow;
         return await db.Lots
+            .Include(l => l.LeaderUser)
             .Where(l => l.Status == LotStatus.Active
                      && l.EndsAt <= now
                      && (l.LeaseUntil == null || l.LeaseUntil <= now))

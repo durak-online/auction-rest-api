@@ -5,6 +5,7 @@ RUN npm ci
 COPY auction-ui/ ./
 ARG VITE_API_URL=/api
 ARG VITE_SIGNALR_URL=/hubs/auction
+ARG VITE_BACKEND_URL=http://webapi:80
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_SIGNALR_URL=$VITE_SIGNALR_URL
 RUN npm run build

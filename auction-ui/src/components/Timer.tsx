@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props {
     endsAt: string;
@@ -7,12 +7,21 @@ interface Props {
 
 export function Timer({ endsAt, onExpire }: Props) {
     const [remaining, setRemaining] = useState(() => calcRemaining(endsAt));
+    const hasExpiredRef = useRef(remaining <= 0);
 
     useEffect(() => {
+        if (hasExpiredRef.current) {
+            onExpire?.();
+            return;
+        }
+
         const interval = setInterval(() => {
             const r = calcRemaining(endsAt);
             setRemaining(r);
-            if (r <= 0) onExpire?.();
+            if (r <= 0 && !hasExpiredRef.current) {
+                hasExpiredRef.current = true;
+                onExpire?.();
+            }
         }, 1000);
         return () => clearInterval(interval);
     }, [endsAt, onExpire]);

@@ -106,8 +106,8 @@ export interface BidPlacedEvent {
 
 export interface LotFinishedEvent {
     lotId: string;
-    creatorId: string;
     winnerId?: string;
+    winnerUsername?: string;
     finalPrice: number;
     title: string;
     finishedAt: string;
