@@ -16,12 +16,6 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((ctx, cfg) => cfg
-    .ReadFrom.Configuration(ctx.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/log-.txt", rollingInterval: RollingInterval.Day));
-
 builder.AddAuctionObservability(
     serviceName: "auction-webapi",
     includeNpgsql: true);
@@ -30,7 +24,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(); 
 
 builder.Services.AddMassTransit(x =>
 {
@@ -137,23 +131,6 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
 var app = builder.Build();
 
 app.UseAuctionObservability();
-
-app.UseSerilogRequestLogging(options =>
-{
-    options.GetLevel = (httpContext, elapsed, ex) =>
-    {
-        if (ex != null || httpContext.Response.StatusCode >= 500)
-            return LogEventLevel.Error;
-
-        if (httpContext.Response.StatusCode >= 400)
-            return LogEventLevel.Warning;
-
-        if (elapsed > 500)
-            return LogEventLevel.Information;
-
-        return LogEventLevel.Verbose;
-    };
-});
 
 if (app.Environment.IsDevelopment())
 {

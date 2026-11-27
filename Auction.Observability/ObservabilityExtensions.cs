@@ -9,7 +9,6 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Events;
-using Serilog.Formatting.Compact;
 
 namespace Auction.Observability;
 
@@ -18,12 +17,12 @@ public static class ObservabilityExtensions
     public static WebApplicationBuilder AddAuctionObservability(
         this WebApplicationBuilder builder,
         string serviceName,
-        bool includeNpgsql = true,
+        bool includeNpgsql = false,
         bool includeSignalR = false)
     {
         DotEnvLoader.LoadFromParents();
         builder.Configuration.AddEnvironmentVariables();
-        
+
         AuctionTelemetry.InitActivitySource(serviceName);
 
         var useJsonLogs = builder.Configuration.GetValue("Telemetry:JsonLogs", true);
@@ -33,16 +32,18 @@ public static class ObservabilityExtensions
             cfg.MinimumLevel.Information()
                 .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
                 .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+                .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+                .MinimumLevel.Override("Npgsql", LogEventLevel.Warning)
                 .MinimumLevel.Override("System", LogEventLevel.Warning)
-                .MinimumLevel.Override("MassTransit", LogEventLevel.Information)
-                .MinimumLevel.Override("Auction", LogEventLevel.Debug)
+                .MinimumLevel.Override("MassTransit", LogEventLevel.Warning)
+                .MinimumLevel.Override("Auction", LogEventLevel.Information)
                 .ReadFrom.Configuration(ctx.Configuration)
                 .Enrich.FromLogContext()
                 .Enrich.WithProperty("Service", serviceName)
                 .Enrich.With<ActivityEnricher>();
 
             if (useJsonLogs)
-                cfg.WriteTo.Console(new RenderedCompactJsonFormatter());
+                cfg.WriteTo.Console(new JsonLogFormatter()); //теперь явно указываем правильный формат для grafana|elk
             else
                 cfg.WriteTo.Console(outputTemplate:
                     "[{Timestamp:HH:mm:ss} {Level:u3}] [{SourceContext}] [TraceId={TraceId} Corr={CorrelationId}] {Message:lj}{NewLine}{Exception}");
@@ -51,7 +52,7 @@ public static class ObservabilityExtensions
         var otlpEndpoint = builder.Configuration["Telemetry:OtlpEndpoint"]
                            ?? builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]
                            ?? "http://localhost:4318";
-        
+
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(r => r
                 .AddService(
@@ -61,6 +62,7 @@ public static class ObservabilityExtensions
             .WithTracing(tracing =>
             {
                 tracing
+                    .SetSampler(new ParentBasedSampler(new DropOrphanClientRootSampler())) //избавляет от лишних trace'ов
                     .AddSource(serviceName)
                     .AddSource("MassTransit")
                     .AddAspNetCoreInstrumentation(opts =>
@@ -78,15 +80,16 @@ public static class ObservabilityExtensions
                 if (includeSignalR)
                     tracing.AddSource("Microsoft.AspNetCore.SignalR.Server");
 
-                tracing.AddOtlpExporter(opt =>
-                {
-                    opt.Endpoint = new Uri($"{otlpEndpoint.TrimEnd('/')}/v1/traces");
-                    opt.Protocol = OtlpExportProtocol.HttpProtobuf;
-                    opt.HttpClientFactory = () => new HttpClient(new SocketsHttpHandler
+                tracing
+                    .AddOtlpExporter(opt =>
                     {
-                        UseProxy = false
+                        opt.Endpoint = new Uri($"{otlpEndpoint.TrimEnd('/')}/v1/traces");
+                        opt.Protocol = OtlpExportProtocol.HttpProtobuf;
+                        opt.HttpClientFactory = () => new HttpClient(new SocketsHttpHandler
+                        {
+                            UseProxy = false
+                        });
                     });
-                });
             })
             .WithMetrics(metrics =>
             {

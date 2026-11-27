@@ -51,7 +51,7 @@ public sealed class EfWalletRepository(
             return false;
         }
 
-        logger.LogInformation(
+        logger.LogDebug(
             "TryReserve Started. UserId={UserId}, RequestedAmount={Amount}, AvailableBefore={Available}, ReservedBefore={Reserved}",
             userId, amount, walletBefore.AvailableBalance, walletBefore.ReservedBalance);
 
@@ -62,7 +62,7 @@ public sealed class EfWalletRepository(
                 .SetProperty(w => w.ReservedBalance, w => w.ReservedBalance + amount)
                 .SetProperty(w => w.LastUpdated, DateTimeOffset.UtcNow), ct);
 
-        logger.LogInformation(
+        logger.LogDebug(
             "TryReserve Finished. UserId={UserId}, Amount={Amount}, RowsAffected={RowsAffected}",
             userId, amount, rowsAffected);
 

@@ -7,6 +7,7 @@ using Auction.WebApi.Controllers;
 using Auction.WebApi.Mapping;
 using AutoMapper;
 using FluentAssertions;
+using MassTransit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,8 @@ public sealed class AdminControllerTests
             walletRepo.Object,
             mapper,
             NullLogger<AdminController>.Instance,
-            db);
+            db,
+            new Mock<IPublishEndpoint>().Object);
 
         var serviceProvider = new Mock<IServiceProvider>();
         serviceProvider.Setup(x => x.GetService(typeof(AuctionDbContext))).Returns(db);

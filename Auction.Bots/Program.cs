@@ -21,7 +21,7 @@ var services = new ServiceCollection();
 services.AddLogging(logging =>
 {
     logging.ClearProviders();
-    logging.AddFilter("MassTransit", LogLevel.Debug);
+    logging.AddFilter("MassTransit", LogLevel.Warning);
     logging.AddSerilog(Log.Logger);
 });
 
