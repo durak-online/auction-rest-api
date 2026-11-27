@@ -6,7 +6,9 @@ using Auction.Infrastructure.Options;
 using MassTransit;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
+using Auction.Domain.Models;
 using Auction.Observability;
+using Microsoft.EntityFrameworkCore;
 using Serilog.Context;
 
 namespace Auction.Worker;
@@ -37,6 +39,9 @@ public sealed class ExpiredLotsProcessor(
         var candidates = await lots.GetExpiredActiveAsync(batchSize, ct);
         AuctionTelemetry.SetPendingExpiredLots(candidates.Count);
 
+        var activeCount = await db.Lots.CountAsync(l => l.Status == LotStatus.Active, ct);
+        AuctionTelemetry.SetActiveLots(activeCount); 
+        
         if (candidates.Count == 0)
             return 0;
 

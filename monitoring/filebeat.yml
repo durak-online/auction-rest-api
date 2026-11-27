@@ -15,8 +15,6 @@ filebeat.inputs:
                     container.name: "auction_worker"
                 - equals:
                     container.name: "auction_signalr"
-                - equals:
-                    container.name: "auction_bots"
       - decode_json_fields:
           fields: ["message"]
           target: ""
@@ -25,8 +23,7 @@ filebeat.inputs:
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]
-  index: "auction-logs-%{+yyyy.MM.dd}"
+  index: "auction-app-logs-%{+yyyy.MM.dd}"
 
 setup.ilm.enabled: false
-setup.template.name: "auction-logs"
-setup.template.pattern: "auction-logs-*"
+setup.template.enabled: false

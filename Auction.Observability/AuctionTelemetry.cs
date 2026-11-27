@@ -38,8 +38,8 @@ public static class AuctionTelemetry
         "{message}",
         "Total number of SignalR notifications broadcasted");
 
-
     private static long _pendingExpiredLots;
+    private static long _activeLots;
 
     static AuctionTelemetry()
     {
@@ -48,6 +48,12 @@ public static class AuctionTelemetry
             () => Interlocked.Read(ref _pendingExpiredLots),
             "{lot}",
             "Number of expired active lots awaiting worker finalization");
+
+        Meter.CreateObservableGauge(
+            "auction_lots_active",
+            () => Interlocked.Read(ref _activeLots),
+            "{lot}",
+            "Current number of active auction lots awaiting expiration");
     }
 
     public static ActivitySource ActivitySource { get; private set; } = new("Auction");
@@ -60,5 +66,10 @@ public static class AuctionTelemetry
     public static void SetPendingExpiredLots(long count)
     {
         Interlocked.Exchange(ref _pendingExpiredLots, Math.Max(0, count));
+    }
+
+    public static void SetActiveLots(long count)
+    {
+        Interlocked.Exchange(ref _activeLots, Math.Max(0, count));
     }
 }

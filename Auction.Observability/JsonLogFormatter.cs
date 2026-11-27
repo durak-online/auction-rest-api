@@ -18,7 +18,7 @@ public sealed class JsonLogFormatter : ITextFormatter
             writer.WriteString("level", logEvent.Level.ToString());
             writer.WriteString("message", logEvent.RenderMessage());
 
-            WriteScalar(writer, logEvent, "Service", "service");
+            WriteScalar(writer, logEvent, "Service", "serviceName");
             WriteScalar(writer, logEvent, "SourceContext", "sourceContext");
             WriteScalar(writer, logEvent, "TraceId", "traceId");
             WriteScalar(writer, logEvent, "SpanId", "spanId");
