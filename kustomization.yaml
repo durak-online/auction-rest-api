@@ -29,7 +29,7 @@ configMapGenerator:
       - monitoring/prometheus.yml
   - name: filebeat-config
     files:
-      - monitoring/filebeat.yml
+      - filebeat.yml=monitoring/filebeat-k8s.yml
   - name: grafana-provisioning
     files:
       - monitoring/grafana/provisioning/datasources/datasources.yml
