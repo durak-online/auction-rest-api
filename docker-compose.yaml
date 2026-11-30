@@ -188,6 +188,8 @@
     environment:
       API_URL: http://webapi:80
       RabbitMq__Host: rabbitmq
+      Telemetry__OtlpEndpoint: http://jaeger:4318
+      Telemetry__JsonLogs: "true"
     depends_on:
       webapi:
         condition: service_healthy

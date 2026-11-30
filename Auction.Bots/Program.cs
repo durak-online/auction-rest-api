@@ -1,34 +1,16 @@
 ﻿using Auction.Bots;
 using Auction.Bots.Consumers;
+using Auction.Observability;
 using MassTransit;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Serilog;
-using Auction.Infrastructure;
 
-Log.Logger = new LoggerConfiguration()
-    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
-    .CreateLogger();
+var builder = WebApplication.CreateBuilder(args);
 
-DotEnvLoader.LoadFromParents();
+builder.AddAuctionObservability(serviceName: "auction-bots");
 
-var rabbitHost = Environment.GetEnvironmentVariable("RabbitMq__Host") ?? "localhost";
-var rabbitUser = Environment.GetEnvironmentVariable("RabbitMq__User") ?? "guest";
-var rabbitPass = Environment.GetEnvironmentVariable("RabbitMq__Password") ?? "guest";
+builder.Services.AddSingleton<BotStateStore>();
+builder.Services.AddSingleton<BotManager>();
 
-var services = new ServiceCollection();
-
-services.AddLogging(logging =>
-{
-    logging.ClearProviders();
-    logging.AddFilter("MassTransit", LogLevel.Warning);
-    logging.AddSerilog(Log.Logger);
-});
-
-services.AddSingleton<BotStateStore>();
-services.AddSingleton<BotManager>();
-
-services.AddMassTransit(x =>
+builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<LotCreatedBotConsumer>();
     x.AddConsumer<LotFinishedBotConsumer>();
@@ -40,18 +22,20 @@ services.AddMassTransit(x =>
 
     x.UsingRabbitMq((context, cfg) =>
     {
-        cfg.Host(rabbitHost, "/", h =>
+        cfg.Host(builder.Configuration["RabbitMq:Host"] ?? "localhost", "/", h =>
         {
-            h.Username(rabbitUser);
-            h.Password(rabbitPass);
+            h.Username(builder.Configuration["RabbitMq:User"] ?? "guest");
+            h.Password(builder.Configuration["RabbitMq:Password"] ?? "guest");
         });
+
+        cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
+        cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
         cfg.ConfigureEndpoints(context);
     });
 });
 
-var provider = services.BuildServiceProvider();
-var bus = provider.GetRequiredService<IBusControl>();
-await bus.StartAsync();
+var app = builder.Build();
+app.UseAuctionObservability();
 
-Log.Information("Сервис ботов запущен и ожидает команды от администратора...");
-await Task.Delay(Timeout.Infinite);
+app.Logger.LogInformation("Сервис ботов запущен и ожидает команды от администратора...");
+app.Run();
