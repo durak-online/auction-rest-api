@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auction-config
+  namespace: auction
+data:
+  # Сетевые настройки внутри кластера
+  RabbitMq__Host: "rabbitmq"
+  Telemetry__OtlpEndpoint: "http://jaeger:4318"
+  ASPNETCORE_HTTP_PORTS: "80"
+  
+  # Настройки JWT
+  Jwt__Issuer: "AuctionAPI"
+  Jwt__Audience: "AuctionClients"
+  Jwt__ExpirationHours: "24"
+
+  # Настройки Postgres
+  POSTGRES_DB: "auction_db"
+  POSTGRES_USER: "postgres"
+  RabbitMq__User: "guest"
+  
+  # Ссылка для ботов на WebApi
+  API_URL: "http://webapi:80"

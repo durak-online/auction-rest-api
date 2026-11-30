@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bots
+  namespace: auction
+spec:
+  replicas: 1
+  revisionHistoryLimit: 0
+  selector:
+    matchLabels:
+      app: bots
+  template:
+    metadata:
+      labels:
+        app: bots
+    spec:
+      containers:
+        - name: bots
+          image: auction-bots:latest
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: auction-config
+            - secretRef:
+                name: auction-secrets

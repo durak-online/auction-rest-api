@@ -10,8 +10,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
-using Serilog;
-using Serilog.Events;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -158,28 +156,44 @@ using (var scope = app.Services.CreateScope())
     }
 
     // Да, здесь, вопросы? (я не знаю где ещё это делать)
+    var admin = db.Users.FirstOrDefault(u => u.Username == "admin");
+    var passwordHash = BCrypt.Net.BCrypt.HashPassword(builder.Configuration["AdminPassword"]);
+    using var transaction = db.Database.BeginTransaction();
     try
     {
-        var adminExists = db.Users.Any(u => u.Username == "admin");
-        if (!adminExists)
+        if (admin == null)
         {
             var adminId = Guid.NewGuid();
+            
             db.Users.Add(new User
             {
                 Id = adminId,
                 Username = "admin",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
+                PasswordHash = passwordHash,
                 Role = Role.Admin
             });
             db.Wallets.Add(new Wallet { UserId = adminId, AvailableBalance = 1000000m });
-
-            db.SaveChanges();
-            app.Logger.LogInformation("Успешно создан базовый аккаунт администратора (admin / admin123)");
+            
+            app.Logger.LogInformation("Аккаунт администратора не найден и будет создан");
         }
+        else
+        {
+            // если в секретах поменяется пароль, то обновим в базе
+            admin.PasswordHash = passwordHash;
+            db.Users.Update(admin);
+
+            app.Logger.LogInformation("Аккаунт администратора найден и будет обновлен пароль");
+        }
+
+        db.SaveChanges();
+        transaction.Commit();
+
+        app.Logger.LogInformation("Успешно создан/обновлен аккаунт администратора");
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Не удалось создать админа");
+        transaction.Rollback();
+        app.Logger.LogError(ex, "Не удалось создать/обновить аккаунт администратора");
     }
 }
 

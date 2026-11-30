@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: auction
+
+# Указываем обычные манифесты, которые нужно применить
+resources:
+  - k8s/00-namespace.yaml
+  - k8s/01-configmap.yaml
+  - k8s/02-secret.yaml
+  - k8s/10-postgres.yaml
+  - k8s/11-rabbitmq.yaml
+  - k8s/20-webapi.yaml
+  - k8s/21-worker.yaml
+  - k8s/22-signalr.yaml
+  - k8s/23-bots.yaml
+  - k8s/24-ui.yaml
+  - k8s/30-jaeger.yaml
+  - k8s/31-prometheus.yaml
+  - k8s/32-elasticsearch.yaml
+  - k8s/33-filebeat.yaml
+  - k8s/34-grafana.yaml
+  - k8s/90-ingress.yaml
+
+# АВТОМАТИЧЕСКАЯ ГЕНЕРАЦИЯ CONFIGMAP ИЗ ФАЙЛОВ В РЕПОЗИТОРИИ
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - monitoring/prometheus.yml
+  - name: filebeat-config
+    files:
+      - monitoring/filebeat.yml
+  - name: grafana-provisioning
+    files:
+      - monitoring/grafana/provisioning/datasources/datasources.yml
+
+  - name: grafana-dashboards
+    files:
+      - monitoring/grafana/provisioning/dashboards/dashboards.yml
+      - monitoring/grafana/provisioning/dashboards/auction-telemetry.json

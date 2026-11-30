@@ -1,25 +1,25 @@
 filebeat.inputs:
-  - type: container
+  - type: filestream
+    id: container-logs
     paths:
-      - '/var/lib/docker/containers/*/*.log'
-    processors:
-      - add_docker_metadata:
-          host: "unix:///var/run/docker.sock"
-      - drop_event:
-          when:
-            not:
-              or:
-                - equals:
-                    container.name: "auction_webapi"
-                - equals:
-                    container.name: "auction_worker"
-                - equals:
-                    container.name: "auction_signalr"
-      - decode_json_fields:
-          fields: ["message"]
-          target: ""
-          overwrite_keys: true
-          add_error_key: false
+      - '${LOG_PATH}/*.log'
+    prospector.scanner.symlinks: true
+    parsers:
+      - container:
+          stream: all       # Читаем и stdout, и stderr
+          format: cri       # Явно указываем формат для Kubernetes (containerd)
+    # processors:
+    #   - drop_event:
+    #       when:
+    #         not:
+    #           regexp:
+    #             log.file.path: ".*auction-(webapi|worker|signalr|bots).*"
+    #   - decode_json_fields:
+    #       fields: ["message"]
+    #       target: ""
+    #       overwrite_keys: true
+    #       add_error_key: false
+    #       ignore_failure: true
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]

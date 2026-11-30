@@ -77,6 +77,8 @@
   filebeat:
     image: docker.elastic.co/beats/filebeat:8.15.0
     container_name: auction_filebeat
+    environment:
+      - LOG_PATH=/var/lib/docker/containers/*
     user: root
     command: ["-e", "--strict.perms=false"]
     volumes:

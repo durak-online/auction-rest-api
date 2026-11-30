@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signalr
+  namespace: auction
+spec:
+  replicas: 1
+  revisionHistoryLimit: 0
+  selector:
+    matchLabels:
+      app: signalr
+  template:
+    metadata:
+      labels:
+        app: signalr
+    spec:
+      initContainers:
+      - name: wait-for-rabbitmq
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z rabbitmq 5672; do echo waiting for rabbitmq; sleep 2; done']
+      - name: wait-for-postgres
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done']
+      containers:
+        - name: signalr
+          image: auction-signalr:latest
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: auction-config
+            - secretRef:
+                name: auction-secrets
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: signalr
+  namespace: auction
+spec:
+  selector:
+    app: signalr
+  ports:
+    - port: 80
+      targetPort: 80
