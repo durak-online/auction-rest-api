@@ -51,9 +51,6 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddOpenApi();
-
 var app = builder.Build();
 app.UseAuctionObservability();
 
