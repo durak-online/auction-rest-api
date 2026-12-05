@@ -23,6 +23,6 @@ data:
   API_URL: "http://webapi:80"
   
   # Feature flags
-  FeatureFlags__EnableSlotMachine: "false"
-  FeatureFlags__EnableBailout: "false"
-  FeatureFlags__EnableBots: "false"
+  FeatureFlags__EnableSlotMachine: "true"
+  FeatureFlags__EnableBailout: "true"
+  FeatureFlags__EnableBots: "true"
