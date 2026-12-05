@@ -26,7 +26,11 @@ jobs:
           check-latest: false
 
       - name: Restore dependencies
-        run: dotnet restore
+        run: |
+          # Windows self-hosted
+          Get-ChildItem -Path . -Filter *.csproj -Recurse | ForEach-Object {
+            dotnet restore $_.FullName
+          }
 
       - name: Build
         run: dotnet build --no-restore -c Release
