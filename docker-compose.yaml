@@ -118,6 +118,9 @@
       RabbitMq__Host: rabbitmq
       Telemetry__OtlpEndpoint: http://jaeger:4318
       Telemetry__JsonLogs: "true"
+      FeatureFlags__EnableSlotMachine: "true"
+      FeatureFlags__EnableBailout: "true"
+      FeatureFlags__EnableBots: "true"
     ports:
       - "5000:80"
     depends_on:

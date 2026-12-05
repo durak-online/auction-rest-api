@@ -34,13 +34,16 @@ export function SlotMachine() {
         if (spinning || bet === '' || bet <= 0) return;
 
         if (available <= 10) {
+            setSpinning(true);
+            setMessage(null);
             try {
                 await api.bailout();
                 await refreshWallet();
                 setMessage("💸 Вы банкрот! Спонсоры выделили вам 1000 ₽. Крутите!");
                 setIsWin(false);
-            } catch {
-                setMessage("Ошибка при получении помощи");
+            } catch (err) {
+                setMessage((err as Error).message || "Ошибка при получении помощи");
+                setIsWin(false);
             } finally {
                 setSpinning(false);
             }
@@ -93,14 +96,14 @@ export function SlotMachine() {
 
             const payout = Number((bet * multiplier).toFixed(2));
 
-            setMessage(`${msg} (Возврат: ${formatMoney(payout)})`);
-            setIsWin(winStatus);
-
             try {
                 await api.applyBetResult({ betAmount: bet, payout });
                 await refreshWallet();
-            } catch {
-                setMessage("Ошибка сети. Баланс не обновлен.");
+                setMessage(`${msg} (Возврат: ${formatMoney(payout)})`);
+                setIsWin(winStatus);
+            } catch (err) {
+                setMessage((err as Error).message || "Ошибка сети. Баланс не обновлен.");
+                setIsWin(false);
             } finally {
                 setSpinning(false);
             }

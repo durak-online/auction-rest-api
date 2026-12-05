@@ -8,6 +8,8 @@ using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
+using Auction.Infrastructure.Options;
+using Microsoft.Extensions.Options;
 
 namespace Auction.WebApi.Controllers;
 
@@ -21,8 +23,11 @@ public class AdminController(
     IMapper mapper,
     ILogger<AdminController> logger,
     AuctionDbContext db,
-    IPublishEndpoint publishEndpoint) : ControllerBase
+    IPublishEndpoint publishEndpoint,
+    IOptions<FeatureFlagsOptions>? featureFlags = null) : ControllerBase
 {
+    private readonly FeatureFlagsOptions features = featureFlags?.Value ?? new FeatureFlagsOptions();
+    
     [HttpGet("users")]
     public async Task<ActionResult<IReadOnlyList<UserResponseDto>>> GetUsers(CancellationToken ct)
     {
@@ -106,6 +111,9 @@ public class AdminController(
     [HttpPost("bots/start")]
     public async Task<IActionResult> StartBots([FromQuery, Range(1, 50)] int count = 5, CancellationToken ct = default)
     {
+        if (!features.EnableBots)
+            return BadRequest("Запуск ботов отключён через feature flag (FeatureFlags:EnableBots)");
+        
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await publishEndpoint.Publish(new StartBotsCommand(count), ct);
         await db.SaveChangesAsync(ct);

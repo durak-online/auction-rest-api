@@ -50,6 +50,10 @@ http.interceptors.response.use(
         return r;
     },
     (error) => {
+        syncServerClock(
+            (error.response?.headers?.['x-server-time'] as string | undefined) ??
+            (error.response?.headers?.['date'] as string | undefined)
+        );
         const originalRequestUrl = error.config?.url || '';
 
         if (error.response?.status === 401 && !originalRequestUrl.includes('/auth/login')) {
@@ -61,9 +65,12 @@ http.interceptors.response.use(
             return Promise.reject(new Error('Cессия недействительна. Пожалуйста, авторизуйтесь или зарегистрируйтесь'));
         }
 
+        const data = error.response?.data;
         const message =
-            error.response?.data?.title ??
-            error.response?.data ??
+            (typeof data === 'string' ? data : null) ??
+            data?.detail ??
+            data?.title ??
+            (data?.errors ? Object.values(data.errors).flat().join(', ') : null) ??
             error.message ??
             'Неизвестная ошибка сервера';
 

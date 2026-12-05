@@ -31,6 +31,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         {
             Status = statusCode,
             Title = title,
+            Detail = exception.Message,
             Instance = httpContext.Request.Path
         };
 

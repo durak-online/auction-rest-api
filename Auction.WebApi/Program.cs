@@ -103,9 +103,15 @@ builder.Services
     .Bind(builder.Configuration.GetSection(CorsOptions.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
 builder.Services
     .AddOptions<ExpiredLotsWorkerOptions>()
     .Bind(builder.Configuration.GetSection(ExpiredLotsWorkerOptions.SectionName))
+    .ValidateOnStart();
+
+builder.Services
+    .AddOptions<FeatureFlagsOptions>()
+    .Bind(builder.Configuration.GetSection(FeatureFlagsOptions.SectionName))
     .ValidateOnStart();
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>

@@ -4,6 +4,8 @@ using Auction.Domain.Dtos;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Auction.Infrastructure.Options;
+using Microsoft.Extensions.Options;
 
 namespace Auction.WebApi.Controllers;
 
@@ -13,11 +15,13 @@ namespace Auction.WebApi.Controllers;
 public sealed class WalletController(
     IWalletRepository wallets,
     IMapper mapper,
-    ILogger<WalletController> logger) : ControllerBase
+    ILogger<WalletController> logger,
+    IOptions<FeatureFlagsOptions>? featureFlags = null) : ControllerBase
 {
     private readonly IWalletRepository wallets = wallets;
     private readonly IMapper mapper = mapper;
     private readonly ILogger<WalletController> logger = logger;
+    private readonly FeatureFlagsOptions features = featureFlags?.Value ?? new FeatureFlagsOptions();
 
     /// <summary> Получить баланс текущего пользователя </summary>
     [HttpGet]
@@ -57,6 +61,9 @@ public sealed class WalletController(
     [HttpPost("bet-result")]
     public async Task<IActionResult> ApplyBetResult([FromBody] BetResultRequestDto request, CancellationToken ct)
     {
+        if (!features.EnableSlotMachine)
+            return BadRequest("Функция казино временно отключена");
+        
         var userId = GetUserId();
         var applied = await wallets.ApplyBetResultAsync(userId, request.BetAmount, request.Payout, ct);
         if (!applied)
@@ -68,6 +75,9 @@ public sealed class WalletController(
     [HttpPost("bailout")]
     public async Task<IActionResult> Bailout(CancellationToken ct)
     {
+        if (!features.EnableBailout)
+            return BadRequest("Спонсорская помощь временно отключена");
+        
         var userId = GetUserId();
         // Спонсорская помощь банкротам
         await wallets.DepositAsync(userId, 1000m, ct);
