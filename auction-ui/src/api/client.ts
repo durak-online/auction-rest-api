@@ -27,8 +27,28 @@ http.interceptors.request.use((config) => {
     return config;
 });
 
+let serverClockOffsetMs = 0;
+
+export function syncServerClock(serverTimeStr?: string | null) {
+    if (!serverTimeStr) return;
+    const serverMs = Date.parse(serverTimeStr);
+    if (!Number.isNaN(serverMs)) {
+        serverClockOffsetMs = serverMs - Date.now();
+    }
+}
+
+export function getServerNowMs(): number {
+    return Date.now() + serverClockOffsetMs;
+}
+
 http.interceptors.response.use(
-    (r) => r,
+    (r) => {
+        syncServerClock(
+            (r.headers?.['x-server-time'] as string | undefined) ??
+            (r.headers?.['date'] as string | undefined)
+        );
+        return r;
+    },
     (error) => {
         const originalRequestUrl = error.config?.url || '';
 

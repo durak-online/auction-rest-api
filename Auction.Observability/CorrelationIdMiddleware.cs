@@ -21,6 +21,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next)
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[HeaderName] = correlationId;
+            context.Response.Headers["X-Server-Time"] = DateTimeOffset.UtcNow.ToString("O");
             return Task.CompletedTask;
         });
 
