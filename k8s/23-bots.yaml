@@ -21,7 +21,7 @@ spec:
       containers:
         - name: bots
           image: auction-bots:latest
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: auction-config

@@ -24,7 +24,7 @@ spec:
       containers:
         - name: worker
           image: auction-worker:latest
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: auction-config

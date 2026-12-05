@@ -17,7 +17,7 @@ spec:
       containers:
         - name: ui
           image: auction-ui:latest
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
           readinessProbe:

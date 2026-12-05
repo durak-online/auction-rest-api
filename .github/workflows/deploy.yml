@@ -2,9 +2,7 @@ name: Build, Test and Deploy to Minikube
 
 on:
   push:
-    branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
   workflow_dispatch:
 
 env:
@@ -89,14 +87,16 @@ jobs:
 
       - name: Deploy to Minikube
         run: |
-          # Обновляем образы в манифестах через Kustomize, не меняя файлы в репозитории
-          kubectl kustomize edit set image auction-webapi=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }}
-          kubectl kustomize edit set image auction-worker=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }}
-          kubectl kustomize edit set image auction-signalr=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }}
-          kubectl kustomize edit set image auction-bots=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }}
-          kubectl kustomize edit set image auction-ui=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }}
-          
           kubectl apply -k .
+
+          # Обновляем образы в манифестах через Kustomize, не меняя файлы в репозитории
+          kubectl set image deployment/webapi webapi=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }} -n auction
+          kubectl set image deployment/worker worker=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }} -n auction
+          kubectl set image deployment/signalr signalr=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }} -n auction
+          kubectl set image deployment/bots bots=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }} -n auction
+          kubectl set image deployment/ui ui=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }} -n auction
+          
+          
 
       - name: Verify deployment
         run: kubectl rollout status deployment -n auction --timeout=120s
