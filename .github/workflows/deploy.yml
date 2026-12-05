@@ -13,16 +13,17 @@ jobs:
   # --- CI: Сборка и тесты ---
   ci-build-test:
     runs-on: [self-hosted, minikube-local]
-    env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
         with:
           dotnet-version: '10.0.x'
+          check-latest: false
 
       - name: Restore dependencies
         run: dotnet restore
