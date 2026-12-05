@@ -1,5 +1,47 @@
 # Auction
 
+## База данных (PostgreSQL 18 + EF Core)
+
+### 1. Схема данных
+
+Система использует реляционную СУБД **PostgreSQL 18** (через `Npgsql.EntityFrameworkCore.PostgreSQL`). Основные сущности:
+
+- **`Users`** — пользователи и администраторы 
+- **`Wallets`** — кошельки пользователей 
+- **`Lots`** — аукционные лоты / фоновые задачи 
+- **`Bids`** — журнал ставок по лотам 
+- **`OutboxState`, `OutboxMessage`, `InboxState`** — служебные таблицы паттерна **Outbox** для гарантированной доставки доменных событий в RabbitMQ
+
+### 2. Индексы для частых запросов
+
+| Таблица | Индекс | Колонки | Назначение (какие запросы ускоряет) |
+| :--- | :--- | :--- | :--- |
+| `Users` | `IX_Users_Username` (Unique) | `(Username)` | Быстрый поиск пользователя при логине (`POST /api/auth/login`) и проверка уникальности при регистрации. |
+| `Lots` | `IX_Lots_Status_EndsAt` | `(Status, EndsAt)` | Составной индекс под два самых частых запроса: выборку истёкших активных лотов воркером (`WHERE Status = Active AND EndsAt <= now ORDER BY EndsAt`) и пагинацию активных/завершённых торгов (`GET /api/lots/active`, `GET /api/lots/finished`). |
+| `Lots` | `IX_Lots_Status`, `IX_Lots_EndsAt` | `(Status)`, `(EndsAt)` | Вспомогательные индексы фильтрации по статусу и сортировки по времени окончания. |
+| `Lots` | `IX_Lots_LeaderUserId` | `(LeaderUserId)` | Выборка выигранных пользователем лотов в личном кабинете (`GET /api/lots/won`) и `JOIN` с таблицей `Users`. |
+| `Lots` | `IX_Lots_CreatorUserId` | `(CreatorUserId)` | Быстрый `JOIN` с автором лота и контроль ссылочной целостности (`ON DELETE RESTRICT`). |
+| `Bids` | `IX_Bids_LotId` | `(LotId)` | Получение истории ставок по конкретному лоту (`GET /api/lots/{id}/bids`). |
+| `Bids` | `IX_Bids_UserId` | `(UserId)` | Выборка ставок пользователя и `JOIN` для отображения `Username`. |
+| `OutboxMessage` | `IX_OutboxMessage_OutboxId_SequenceNumber`, `IX_OutboxMessage_EnqueueTime` | `(OutboxId, SequenceNumber)`, `(EnqueueTime)` | Вычитка очереди исходящих событий фоновым сервисом `BusOutboxDeliveryService`. |
+
+### 3. Транзакции, атомарность и конкурентный доступ
+
+1. **Оптимистичная блокировка ставок (`xmin`)**:
+   У сущности `Lot` свойство `Version` привязано к системной колонке PostgreSQL `xmin`. При одновременных ставках на один лот пропускает только одну транзакцию, а конкурирующая получает `DbUpdateConcurrencyException`, отклоняет ставку и размораживает средства.
+2. **Атомарные операции с балансом**:
+   Резервирование (`TryReserveAsync`), возврат (`ReleaseReservedAsync`) и списание (`CommitReservedAsync`) средств выполняются одним атомарным SQL-запросом без состояния гонки (lost update). На уровне схемы БД дополнительно действуют ограничения `"AvailableBalance" >= 0` и `"ReservedBalance" >= 0`.
+3. **Transactional Outbox**:
+   Изменения таблиц (`Lots`, `Bids`, `Wallets`) и запись событий для RabbitMQ (`OutboxMessage`) сохраняются в **одной транзакции БД**. Это исключает потерю событий или рассинхрон между БД и брокером сообщений.
+
+### 4. State Management и Lease-механизм для Worker
+
+Для безопасной работы нескольких реплик `Auction.Worker` (`replicas: 2` в Kubernetes) используется механизм аренды (**Lease**) и отслеживания состояния прямо в таблице `Lots`:
+- **`Status`**: жизненный цикл лота (`Active` → `Finished` / `Cancelled`).
+- **`LeaseOwner` и `LeaseUntil`**: перед обработкой истёкшего лота воркер атомарно захватывает аренду (`TryAcquireLeaseAsync`) на `LeaseTtlSeconds` (10 сек) с проверкой `xmin`. Другая реплика воркера пропускает лоты с активным `LeaseUntil > UtcNow`. Если реплика упадёт в середине обработки, после истечения `LeaseUntil` лот автоматически подхватит живая реплика.
+- **`Attempts`**: счётчик попыток финализации лота (увеличивается при каждом захвате lease). При достижении лимита (`Attempts >= 10`) проблемный лот исключается из выборки воркера, предотвращая бесконечный цикл ошибок.
+- **`LastUpdated`**: временная метка последнего изменения состояния лота.
+
 ## Телеметрия
 
 Единая настройка телеметрии вынесена в библиотеку `Auction.Observability` (`AddAuctionObservability` / `UseAuctionObservability`) и подключена ко всем сервисам (`Auction.WebApi`, `Auction.Worker`, `Auction.SignalR`, `Auction.Bots`).

@@ -26,6 +26,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
             .Include(l => l.LeaderUser)
             .Where(l => l.Status == LotStatus.Active
                      && l.EndsAt <= now
+                     && l.Attempts < 10 //после 10 бросаем, битый
                      && (l.LeaseUntil == null || l.LeaseUntil <= now))
             .OrderBy(l => l.EndsAt)
             .Take(limit)
@@ -69,7 +70,9 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
 
         lot.LeaseOwner = owner;
         lot.LeaseUntil = now.Add(ttl);
-
+        lot.Attempts++;
+        lot.LastUpdated = now;
+        
         try
         {
             await db.SaveChangesAsync(ct);
@@ -105,6 +108,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
         lot.LeaderUserId = winnerId;
         lot.LeaseOwner = null;
         lot.LeaseUntil = null;
+        lot.LastUpdated = now;
 
         try
         {

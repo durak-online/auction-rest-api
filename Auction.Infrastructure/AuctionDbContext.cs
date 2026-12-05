@@ -26,6 +26,7 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
             b.Property(l => l.Version).IsRowVersion(); 
             b.HasIndex(l => l.Status);
             b.HasIndex(l => l.EndsAt);
+            b.HasIndex(l => new { l.Status, l.EndsAt }); // составной для оптимизации
             
             b.HasOne(l => l.LeaderUser)
                 .WithMany()
