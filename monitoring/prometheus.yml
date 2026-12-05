@@ -7,8 +7,11 @@ scrape_configs:
       - targets: ["webapi:80"]
 
   - job_name: "auction-worker"
-    static_configs:
-      - targets: ["worker:80"]
+    dns_sd_configs:
+      - names: ["worker"]
+        type: "A"
+        port: 80
+        refresh_interval: 10s
 
   - job_name: "auction-signalr"
     static_configs:

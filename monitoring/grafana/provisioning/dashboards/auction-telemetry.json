@@ -72,11 +72,11 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "auction_lots_active{job=\"auction-worker\"}",
+          "expr": "max(auction_lots_active{job=\"auction-worker\"})",
           "legendFormat": "Active lots"
         },
         {
-          "expr": "auction_lots_pending_expiration{job=\"auction-worker\"}",
+          "expr": "max(auction_lots_pending_expiration{job=\"auction-worker\"})",
           "legendFormat": "Expired backlog"
         }
       ]
