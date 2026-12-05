@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="Auction.Bots/Auction.Bots.csproj" Id="0bcdbd27-d014-43dd-b947-c3d9b2e0137d" />
+  <Project Path="Auction.Contracts/Auction.Contracts.csproj" Id="70b8f853-0d48-40fb-88ee-02a297e74aa0" />
+  <Project Path="Auction.Domain/Auction.Domain.csproj" />
+  <Project Path="Auction.Infrastructure/Auction.Infrastructure.csproj" Id="c7efa392-d7b6-48ce-93e6-65c8cdde34ae" />
+  <Project Path="Auction.Observability/Auction.Observability.csproj" />
+  <Project Path="Auction.SignalR/Auction.SignalR.csproj" Id="4154c515-3165-4e13-bed5-e7e47d26e2c5" />
+  <Project Path="Auction.WebApi/Auction.WebApi.csproj" />
+  <Project Path="Auction.Worker/Auction.Worker.csproj" Id="67c89123-39cf-4222-8d61-0ebe1b3732a1" />
+  <Project Path="Tests/Auction.Tests.csproj" />
+</Solution>

@@ -27,16 +27,14 @@ jobs:
 
       - name: Restore dependencies
         run: |
-          # Windows self-hosted
-          Get-ChildItem -Path . -Filter *.csproj -Recurse | ForEach-Object {
-            dotnet restore $_.FullName
-          }
+          dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore -c Release
+        run: |
+          dotnet build --no-restore -c Release
 
       - name: Test
-        run: dotnet test --no-build --verbosity normal -c Release
+        run: dotnet test Auction.Tests/Auction.Tests.csproj --no-build -c Release
 
   # --- CD: Сборка образов, пуш и деплой ---
   build-and-deploy:
