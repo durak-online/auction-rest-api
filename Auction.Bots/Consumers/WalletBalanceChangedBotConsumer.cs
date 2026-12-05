@@ -1,10 +1,9 @@
 ﻿using Auction.Contracts.Events;
 using MassTransit;
-using Microsoft.Extensions.Logging;
 
 namespace Auction.Bots.Consumers;
 
-public class WalletBalanceChangedBotEvent(BotStateStore store, ILogger<WalletBalanceChangedBotEvent> logger)
+public class WalletBalanceChangedBotConsumer(BotStateStore store, ILogger<WalletBalanceChangedBotConsumer> logger)
     : IConsumer<WalletBalanceChangedEvent>
 {
     public Task Consume(ConsumeContext<WalletBalanceChangedEvent> context)

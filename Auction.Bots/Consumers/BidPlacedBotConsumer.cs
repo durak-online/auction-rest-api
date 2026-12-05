@@ -1,6 +1,5 @@
 ﻿using Auction.Contracts.Events;
 using MassTransit;
-using Microsoft.Extensions.Logging;
 
 namespace Auction.Bots.Consumers;
 

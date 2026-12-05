@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Auction.SignalR.Consumers;
 
-public class WalletBalanceConsumer(IHubContext<AuctionHub> hubContext, ILogger<WalletBalanceConsumer> logger)
+public class WalletBalanceChangedConsumer(IHubContext<AuctionHub> hubContext, ILogger<WalletBalanceChangedConsumer> logger)
     : IConsumer<WalletBalanceChangedEvent>
 {
     public async Task Consume(ConsumeContext<WalletBalanceChangedEvent> context)

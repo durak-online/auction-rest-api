@@ -57,7 +57,7 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<LotCreatedConsumer>();
     x.AddConsumer<BidPlacedConsumer>();
     x.AddConsumer<LotFinishedConsumer>();
-    x.AddConsumer<WalletBalanceConsumer>();
+    x.AddConsumer<WalletBalanceChangedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -67,12 +67,28 @@ builder.Services.AddMassTransit(x =>
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
 
+        cfg.UseDelayedMessageScheduler();
+
         cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
         cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
-        // Эта строчка автоматически создаст очереди в RabbitMQ для всех AddConsumer
+
         cfg.ConfigureEndpoints(context);
     });
+
+    x.AddConfigureEndpointsCallback((context, name, cfg) =>
+    {
+        cfg.UseMessageRetry(r => r.Intervals(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(3),
+            TimeSpan.FromSeconds(5)));
+
+        cfg.UseDelayedRedelivery(r => r.Intervals(
+            TimeSpan.FromMinutes(1),
+            TimeSpan.FromMinutes(5),
+            TimeSpan.FromMinutes(15)));
+    });
 });
+
 
 var app = builder.Build();
 app.UseAuctionObservability();

@@ -42,6 +42,8 @@ builder.Services.AddMassTransit(x =>
         
         cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
         cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
+
+        cfg.UseMessageRetry(r => r.Immediate(3));
     });
 });
 
