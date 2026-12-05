@@ -1,0 +1,101 @@
+name: Build, Test and Deploy to Minikube
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # --- CI: Сборка и тесты ---
+  ci-build-test:
+    runs-on: [self-hosted, local-minikube]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build --verbosity normal -c Release
+
+  # --- CD: Сборка образов, пуш и деплой ---
+  build-and-deploy:
+    needs: ci-build-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: [self-hosted, local-minikube]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build and push Docker images
+        run: |
+          # Собираем и пушим образы для всех сервисов с тегом, равным SHA коммита
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }} -f Auction.WebApi/Dockerfile .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }}
+
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }} -f Auction.Worker/Dockerfile .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }}
+
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }} -f Auction.SignalR/Dockerfile .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }}
+
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }} -f Auction.Bots/Dockerfile .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }}
+
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }} -f auction-ui/Dockerfile .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }}
+
+      - name: Set up Kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG }}" > ~/.kube/config
+          kubectl cluster-info # Проверка соединения
+
+      - name: Create Kubernetes Secret from GitHub Secrets
+        run: |
+          kubectl create secret generic auction-secrets \
+            --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" \
+            --from-literal=POSTGRES_PASSWORD="${{ secrets.POSTGRES_PASSWORD }}" \
+            --from-literal=GRAFANA_PASSWORD="${{ secrets.GRAFANA_PASSWORD }}" \
+            --from-literal=RabbitMq__Password="${{ secrets.RABBITMQ_PASSWORD }}" \
+            --from-literal=AdminPassword="${{ secrets.ADMIN_PASSWORD }}" \
+            -n auction \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy to Minikube
+        run: |
+          # Обновляем образы в манифестах через Kustomize, не меняя файлы в репозитории
+          kubectl kustomize edit set image auction-webapi=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }}
+          kubectl kustomize edit set image auction-worker=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }}
+          kubectl kustomize edit set image auction-signalr=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }}
+          kubectl kustomize edit set image auction-bots=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }}
+          kubectl kustomize edit set image auction-ui=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }}
+          
+          kubectl apply -k .
+
+      - name: Verify deployment
+        run: kubectl rollout status deployment -n auction --timeout=120s
