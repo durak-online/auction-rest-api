@@ -12,7 +12,7 @@ env:
 jobs:
   # --- CI: Сборка и тесты ---
   ci-build-test:
-    runs-on: [self-hosted, local-minikube]
+    runs-on: [self-hosted, minikube-local]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
   build-and-deploy:
     needs: ci-build-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: [self-hosted, local-minikube]
+    runs-on: [self-hosted, minikube-local]
     permissions:
       contents: read
       packages: write
