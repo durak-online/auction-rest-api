@@ -8,12 +8,13 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
 
 jobs:
   # --- CI: Сборка и тесты ---
   ci-build-test:
     runs-on: [self-hosted, minikube-local]
+    env:
+      DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
