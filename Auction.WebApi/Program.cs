@@ -137,6 +137,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(); // localhost:5000/scalar
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

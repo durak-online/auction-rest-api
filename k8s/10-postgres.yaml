@@ -38,8 +38,6 @@ spec:
                 secretKeyRef:
                   name: auction-secrets
                   key: POSTGRES_PASSWORD
-            - name: POSTGRES_HOST_AUTH_METHOD
-              value: "trust" # разрешает подключение без SSL
           ports:
             - containerPort: 5432
           volumeMounts:

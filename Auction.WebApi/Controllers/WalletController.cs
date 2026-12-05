@@ -58,7 +58,10 @@ public sealed class WalletController(
     public async Task<IActionResult> ApplyBetResult([FromBody] BetResultRequestDto request, CancellationToken ct)
     {
         var userId = GetUserId();
-        await wallets.ApplyBetResultAsync(userId, request.BetAmount, request.Payout, ct);
+        var applied = await wallets.ApplyBetResultAsync(userId, request.BetAmount, request.Payout, ct);
+        if (!applied)
+            return BadRequest("Недостаточно средств на балансе для этой ставки");
+
         return Ok();
     }
 

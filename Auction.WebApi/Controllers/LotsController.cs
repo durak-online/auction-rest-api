@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Diagnostics;
 using Auction.Observability;
+using System.ComponentModel.DataAnnotations;
 
 namespace Auction.WebApi.Controllers;
 
@@ -268,8 +269,8 @@ public sealed class LotsController(
     [HttpGet("active")]
     [AllowAnonymous]
     public async Task<ActionResult<PagedResult<LotResponseDto>>> GetActiveLots(
-    [FromQuery] int page = 1,
-    [FromQuery] int pageSize = 20,
+    [FromQuery, Range(1, int.MaxValue)] int page = 1,
+    [FromQuery, Range(1, 100)] int pageSize = 20,
     CancellationToken ct = default)
     {
         var (items, totalCount) = await lots.GetActiveLotsAsync(page, pageSize, ct);
@@ -287,8 +288,8 @@ public sealed class LotsController(
     [HttpGet("finished")]
     [AllowAnonymous]
     public async Task<ActionResult<PagedResult<LotResponseDto>>> GetFinishedLots(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken ct = default)
     {
         var (items, totalCount) = await lots.GetFinishedLotsAsync(page, pageSize, ct);

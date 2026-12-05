@@ -7,6 +7,7 @@ using AutoMapper;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace Auction.WebApi.Controllers;
 
@@ -103,7 +104,7 @@ public class AdminController(
     }
 
     [HttpPost("bots/start")]
-    public async Task<IActionResult> StartBots([FromQuery] int count, CancellationToken ct)
+    public async Task<IActionResult> StartBots([FromQuery, Range(1, 50)] int count = 5, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await publishEndpoint.Publish(new StartBotsCommand(count), ct);
