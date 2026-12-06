@@ -5,7 +5,7 @@
   <Project Path="Auction.Infrastructure/Auction.Infrastructure.csproj" Id="c7efa392-d7b6-48ce-93e6-65c8cdde34ae" />
   <Project Path="Auction.Observability/Auction.Observability.csproj" />
   <Project Path="Auction.SignalR/Auction.SignalR.csproj" Id="4154c515-3165-4e13-bed5-e7e47d26e2c5" />
+  <Project Path="Auction.Tests/Auction.Tests.csproj" />
   <Project Path="Auction.WebApi/Auction.WebApi.csproj" />
   <Project Path="Auction.Worker/Auction.Worker.csproj" Id="67c89123-39cf-4222-8d61-0ebe1b3732a1" />
-  <Project Path="Tests/Auction.Tests.csproj" />
 </Solution>
