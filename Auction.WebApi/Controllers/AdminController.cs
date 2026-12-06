@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 using Auction.Infrastructure.Options;
 using Microsoft.Extensions.Options;
+using Auction.Contracts.Commands;
 
 namespace Auction.WebApi.Controllers;
 

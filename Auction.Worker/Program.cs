@@ -2,8 +2,10 @@
 using Auction.Infrastructure;
 using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Repositories;
-using Auction.Worker;
 using Auction.Observability;
+using Auction.Worker;
+using Auction.Worker.Consumers;
+using Auction.Worker.Services;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
@@ -21,6 +23,7 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<ILotRepository, EfLotRepository>();
 builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
 builder.Services.AddScoped<ExpiredLotsProcessor>();
+builder.Services.AddScoped<WalletReportGenerator>();
 
 builder.Services
     .AddOptions<ExpiredLotsWorkerOptions>()
@@ -31,6 +34,8 @@ builder.Services.AddHostedService<ExpiredLotsWorker>();
 
 builder.Services.AddMassTransit(x =>
 {
+    x.AddConsumer<GenerateWalletReportConsumer>();
+
     x.AddEntityFrameworkOutbox<AuctionDbContext>(o =>
     {
         o.UsePostgres();
@@ -51,6 +56,19 @@ builder.Services.AddMassTransit(x =>
         cfg.UseMessageRetry(r => r.Immediate(3));
 
         cfg.ConfigureEndpoints(context);
+    });
+
+    x.AddConfigureEndpointsCallback((context, name, cfg) =>
+    {
+        cfg.UseMessageRetry(r => r.Intervals(
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(3),
+            TimeSpan.FromSeconds(5)));
+
+        cfg.UseDelayedRedelivery(r => r.Intervals(
+            TimeSpan.FromMinutes(1),
+            TimeSpan.FromMinutes(5),
+            TimeSpan.FromMinutes(15)));
     });
 });
 

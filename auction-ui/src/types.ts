@@ -126,3 +126,25 @@ export interface PagedResult<T> {
     page: number;
     pageSize: number;
 }
+
+export const ReportStatus = {
+    Pending: 0,
+    Processing: 1,
+    Ready: 2,
+    Failed: 3,
+} as const;
+
+export type TReportStatus = (typeof ReportStatus)[keyof typeof ReportStatus];
+
+export interface WalletReportResponseDto {
+    id: string;
+    status: TReportStatus;
+    content?: string;
+    errorMessage?: string;
+}
+
+export interface ReportReadyEvent {
+    reportId: string;
+    userId: string;
+    reportName: string;
+}

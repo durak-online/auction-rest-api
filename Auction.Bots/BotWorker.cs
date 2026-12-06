@@ -1,12 +1,10 @@
 ﻿using Auction.Domain.Dtos;
-using Microsoft.Extensions.Logging;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Auction.Bots;
 
-public class BotWorker(int botId, string baseUrl, BotStateStore store, ILogger logger)
+public class BotWorker(int botId, string baseUrl, BotStateStore store, ILogger<BotWorker> logger)
 {
     private readonly HttpClient http = new() { BaseAddress = new Uri(baseUrl) };
     private readonly Random random = new();
@@ -93,7 +91,7 @@ public class BotWorker(int botId, string baseUrl, BotStateStore store, ILogger l
 
     private async Task PlaceBidAsync(string username, BotState state, CancellationToken ct)
     {
-        if (state.AvailableBalance < 50)
+        if (state.AvailableBalance < 50 && state.ReservedBalance == 0)
         {
             try
             {

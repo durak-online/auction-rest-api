@@ -1,4 +1,5 @@
 ﻿using Auction.Infrastructure.Options;
+using Auction.Worker.Services;
 using Microsoft.Extensions.Options;
 
 namespace Auction.Worker;

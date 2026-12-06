@@ -7,7 +7,7 @@ import type {
     CreateLotDto,
     LotResponseDto, PagedResult,
     PlaceBidRequestDto,
-    UserResponseDto,
+    UserResponseDto, WalletReportResponseDto,
     WalletResponseDto,
 } from '../types';
 
@@ -109,14 +109,17 @@ export const api = {
     getWallet: () =>
         http.get<WalletResponseDto>('/wallet').then((r) => r.data),
 
-    deposit: (amount: number) =>
-        http.post<WalletResponseDto>('/wallet/deposit', {amount}).then((r) => r.data),
-
     applyBetResult: (dto: BetResultDto) =>
         http.post<BetResultDto>('/wallet/bet-result', dto).then(r => r.data),
 
     bailout: () =>
         http.post('/wallet/bailout').then(r => r.data),
+
+    requestWalletReport: (from: string, to: string) =>
+        http.post<{ reportId: string }>(`/reports/wallet?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then(r => r.data),
+
+    getReport: (id: string) =>
+        http.get<WalletReportResponseDto>(`/reports/${id}`).then(r => r.data),
 
     // ---- ADMIN ----
     getUsers: () =>

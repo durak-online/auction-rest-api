@@ -3,7 +3,7 @@ using MassTransit;
 
 namespace Auction.Bots.Consumers;
 
-public class BidPlacedBotConsumer(BotStateStore store, ILogger<BidPlacedBotConsumer> logger)
+public class BidPlacedBotConsumer(BotStateStore store)
     : IConsumer<BidPlacedEvent>
 {
     public Task Consume(ConsumeContext<BidPlacedEvent> context)

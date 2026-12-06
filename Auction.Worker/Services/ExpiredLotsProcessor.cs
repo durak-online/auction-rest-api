@@ -9,9 +9,8 @@ using System.Diagnostics;
 using Auction.Domain.Models;
 using Auction.Observability;
 using Microsoft.EntityFrameworkCore;
-using Serilog.Context;
 
-namespace Auction.Worker;
+namespace Auction.Worker.Services;
 
 public sealed class ExpiredLotsProcessor(
     ILotRepository lots,

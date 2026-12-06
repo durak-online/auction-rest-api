@@ -59,6 +59,7 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<BidPlacedConsumer>();
     x.AddConsumer<LotFinishedConsumer>();
     x.AddConsumer<WalletBalanceChangedConsumer>();
+    x.AddConsumer<ReportReadyConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {

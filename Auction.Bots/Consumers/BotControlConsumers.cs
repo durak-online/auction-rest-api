@@ -1,4 +1,4 @@
-﻿using Auction.Contracts.Events;
+﻿using Auction.Contracts.Commands;
 using MassTransit;
 
 namespace Auction.Bots.Consumers;

@@ -10,6 +10,7 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<WalletReport> WalletReports => Set<WalletReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,7 +44,8 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
         {
             b.HasIndex(x => x.LotId);
             b.HasIndex(x => x.UserId);
-            
+            b.HasIndex(x => new { x.UserId, x.PlacedAt });
+
             b.HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
@@ -66,6 +68,14 @@ public sealed class AuctionDbContext(DbContextOptions<AuctionDbContext> options)
                 t.HasCheckConstraint("CK_Wallet_Available_Positive", "\"AvailableBalance\" >= 0");
                 t.HasCheckConstraint("CK_Wallet_Reserved_Positive", "\"ReservedBalance\" >= 0");
             });
+        });
+
+        modelBuilder.Entity<WalletReport>(b =>
+        {
+            b.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.AddInboxStateEntity();

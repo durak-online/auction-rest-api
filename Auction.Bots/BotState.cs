@@ -16,6 +16,7 @@ public class BotState(int botId)
     public Guid UserId { get; set; }
     public string? Username { get; set; }
     public decimal AvailableBalance { get; set; }
+    public decimal ReservedBalance { get; set; }
     public ConcurrentDictionary<Guid, LotInfo> ActiveLots { get; } = new();
 }
 

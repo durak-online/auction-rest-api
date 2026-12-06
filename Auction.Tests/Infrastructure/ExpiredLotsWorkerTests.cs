@@ -5,6 +5,7 @@ using Auction.Infrastructure.Options;
 using Auction.Infrastructure.Repositories;
 using Auction.Tests.Fixtures;
 using Auction.Worker;
+using Auction.Worker.Services;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;

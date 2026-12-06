@@ -28,14 +28,19 @@
             └──> Queue: WalletBalanceChangedBot
                     └──> Queue: WalletBalanceChangedBot_error (DLQ)
 
+[WebApi] Publish(GenerateWalletReportCommand) 
+    └──> Exchange: Auction.Contracts.Commands:GenerateWalletReportCommand (Fanout)
+            └──> Queue: GenerateWalletReport
+                    └──> Queue: WalletBalanceChanged_error (DLQ)
+
 # Admin
 [WebApi] Publish(StartBotsCommand) 
-    └──> Exchange: Auction.Contracts.Events:StartBotsCommand (Fanout)
+    └──> Exchange: Auction.Contracts.Commands:StartBotsCommand (Fanout)
             └──> Queue: StartBots
                     └──> Queue: StartBots_error (DLQ)
 
 [WebApi] Publish(StopBotsCommand) 
-    └──> Exchange: Auction.Contracts.Events:StopBotsCommand (Fanout)
+    └──> Exchange: Auction.Contracts.Commands:StopBotsCommand (Fanout)
             └──> Queue: StopBots
                     └──> Queue: StopBots_error (DLQ)
 ```
@@ -55,6 +60,11 @@
                     └──> Queue: LotFinished_error (DLQ)
             └──> Queue: WalletBalanceChangedBot
                     └──> Queue: LotFinishedBot_error (DLQ)
+
+[Worker] Publish(ReportReadyEvent) 
+    └──> Exchange: Auction.Contracts.Events:ReportReadyEvent (Fanout)
+            └──> Queue: ReportReady
+                    └──> Queue: ReportReady_error (DLQ)
 ```
 
 ### Обработка ошибок
@@ -74,6 +84,7 @@
 - **`Wallets`** — кошельки пользователей 
 - **`Lots`** — аукционные лоты / фоновые задачи 
 - **`Bids`** — журнал ставок по лотам 
+- **`WalletReports`** - выписки истории ставок за период, запрашиваемые пользователями
 - **`OutboxState`, `OutboxMessage`, `InboxState`** — служебные таблицы паттерна **Outbox** для гарантированной доставки доменных событий в RabbitMQ
 
 ### 2. Индексы для частых запросов
@@ -87,6 +98,7 @@
 | `Lots` | `IX_Lots_CreatorUserId` | `(CreatorUserId)` | Быстрый `JOIN` с автором лота и контроль ссылочной целостности (`ON DELETE RESTRICT`). |
 | `Bids` | `IX_Bids_LotId` | `(LotId)` | Получение истории ставок по конкретному лоту (`GET /api/lots/{id}/bids`). |
 | `Bids` | `IX_Bids_UserId` | `(UserId)` | Выборка ставок пользователя и `JOIN` для отображения `Username`. |
+| `Bids` | `IX_Bids_UserId_PlacedAt` | `(UserId, PlacedAt)` | Генерация выписок (`GenerateWalletReportConsumer`): позволяет за один шаг найти ставки конкретного пользователя (`UserId`) и отфильтровать их по временному диапазону (`PlacedAt`) без полного сканирования таблицы. |
 | `OutboxMessage` | `IX_OutboxMessage_OutboxId_SequenceNumber`, `IX_OutboxMessage_EnqueueTime` | `(OutboxId, SequenceNumber)`, `(EnqueueTime)` | Вычитка очереди исходящих событий фоновым сервисом `BusOutboxDeliveryService`. |
 
 ### 3. Транзакции, атомарность и конкурентный доступ

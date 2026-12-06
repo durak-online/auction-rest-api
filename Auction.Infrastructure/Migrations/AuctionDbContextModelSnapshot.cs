@@ -49,6 +49,8 @@ namespace Auction.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("UserId", "PlacedAt");
+
                     b.ToTable("Bids");
                 });
 
@@ -173,6 +175,34 @@ namespace Auction.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Wallet_Reserved_Positive", "\"ReservedBalance\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Auction.Domain.Models.WalletReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CsvContent")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("WalletReports");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.InboxState", b =>
@@ -377,6 +407,15 @@ namespace Auction.Infrastructure.Migrations
                     b.HasOne("Auction.Domain.Models.User", null)
                         .WithOne()
                         .HasForeignKey("Auction.Domain.Models.Wallet", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Auction.Domain.Models.WalletReport", b =>
+                {
+                    b.HasOne("Auction.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

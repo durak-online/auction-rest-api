@@ -53,6 +53,14 @@ foreach ($svc in $services) {
 Write-Host "All images built successfully." -ForegroundColor Green
 
 Write-Host "=== Applying K8s manifests (via Kustomize) ===" -ForegroundColor Cyan
+
+if (Test-Path "k8s/02-secret.yaml") {
+    Write-Host "Applying local secrets from 02-secret.yaml..." -ForegroundColor Yellow
+    kubectl apply -f k8s/02-secret.yaml
+} else {
+    Write-Host "WARNING: k8s/02-secret.yaml not found! Pods may fail to start." -ForegroundColor Red
+}
+
 kubectl apply -k ./
 
 if ($LASTEXITCODE -ne 0) {
