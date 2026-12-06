@@ -34,7 +34,8 @@ builder.Services.AddMassTransit(x =>
     
     x.UsingRabbitMq((context, cfg) =>
     {
-        cfg.Host(builder.Configuration["RabbitMq:Host"], "/", h =>
+        var rabbitPort = builder.Configuration.GetValue<ushort?>("RabbitMq:Port") ?? 5672; //для testcontainers
+        cfg.Host(builder.Configuration["RabbitMq:Host"], rabbitPort, "/", h =>
         {
             h.Username(builder.Configuration["RabbitMq:User"]!);
             h.Password(builder.Configuration["RabbitMq:Password"]!);
@@ -104,9 +105,15 @@ builder.Services
     .Bind(builder.Configuration.GetSection(CorsOptions.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
 builder.Services
     .AddOptions<ExpiredLotsWorkerOptions>()
     .Bind(builder.Configuration.GetSection(ExpiredLotsWorkerOptions.SectionName))
+    .ValidateOnStart();
+
+builder.Services
+    .AddOptions<FeatureFlagsOptions>()
+    .Bind(builder.Configuration.GetSection(FeatureFlagsOptions.SectionName))
     .ValidateOnStart();
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
@@ -138,6 +145,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(); // localhost:5000/scalar
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

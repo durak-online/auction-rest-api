@@ -105,7 +105,9 @@ public static class ObservabilityExtensions
                     })
                     .AddPrometheusExporter();
             });
-
+        
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         builder.Services.AddHealthChecks();
 
         return builder;
@@ -114,6 +116,7 @@ public static class ObservabilityExtensions
     public static WebApplication UseAuctionObservability(this WebApplication app)
     {
         app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseExceptionHandler();
 
         app.UseSerilogRequestLogging(options =>
         {

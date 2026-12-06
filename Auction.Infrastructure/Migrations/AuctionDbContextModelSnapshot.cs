@@ -58,6 +58,9 @@ namespace Auction.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -107,6 +110,8 @@ namespace Auction.Infrastructure.Migrations
                     b.HasIndex("LeaderUserId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("Status", "EndsAt");
 
                     b.ToTable("Lots");
                 });

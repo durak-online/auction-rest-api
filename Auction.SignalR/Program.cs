@@ -17,7 +17,8 @@ builder.AddAuctionObservability(
 builder.Services.AddSignalR();
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
-    policy.AllowAnyHeader()
+    policy.SetIsOriginAllowed(_ => true)
+          .AllowAnyHeader()
           .AllowAnyMethod()
           .AllowCredentials())
 );

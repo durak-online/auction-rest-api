@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
 using Auction.Observability;
 
 namespace Auction.SignalR.Hubs;
@@ -40,11 +41,31 @@ public class AuctionHub : Hub
 
     public async Task JoinUserGroup(string userId)
     {
+        var currentUserId = GetCurrentUserId();
+
+        if (!string.IsNullOrEmpty(userId) &&
+            !string.Equals(userId, currentUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HubException("Нельзя подписаться на уведомления другого пользователя");
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, $"user-{userId}");
     }
 
     public async Task LeaveUserGroup(string userId)
     {
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user-{userId}");
+        var currentUserId = GetCurrentUserId();
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user-{currentUserId}");
+    }
+    
+    private string GetCurrentUserId()
+    {
+        var id = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
+                 ?? Context.User?.FindFirstValue("sub");
+
+        if (string.IsNullOrEmpty(id))
+            throw new HubException("Пользователь не авторизован");
+
+        return id;
     }
 }

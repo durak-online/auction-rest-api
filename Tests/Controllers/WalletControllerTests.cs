@@ -96,12 +96,24 @@ public sealed class WalletControllerTests
     {
         var request = new BetResultRequestDto(100m, 200m);
 
-        walletRepo.Setup(x => x.ApplyBetResultAsync(DefaultUserId, 100m, 200m, Ct)).Returns(Task.CompletedTask);
+        walletRepo.Setup(x => x.ApplyBetResultAsync(DefaultUserId, 100m, 200m, Ct)).ReturnsAsync(true);
 
         var action = await sut.ApplyBetResult(request, Ct);
 
         action.Should().BeOfType<OkResult>();
         walletRepo.Verify(x => x.ApplyBetResultAsync(DefaultUserId, 100m, 200m, Ct), Times.Once);
+    }
+    
+    [Test]
+    public async Task ApplyBetResult_InsufficientFunds_ReturnsBadRequest()
+    {
+        var request = new BetResultRequestDto(1000m, 2000m);
+
+        walletRepo.Setup(x => x.ApplyBetResultAsync(DefaultUserId, 1000m, 2000m, Ct)).ReturnsAsync(false);
+
+        var action = await sut.ApplyBetResult(request, Ct);
+
+        action.Should().BeOfType<BadRequestObjectResult>();
     }
 
     [Test]

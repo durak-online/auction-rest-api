@@ -21,3 +21,8 @@ data:
   
   # Ссылка для ботов на WebApi
   API_URL: "http://webapi:80"
+  
+  # Feature flags
+  FeatureFlags__EnableSlotMachine: "true"
+  FeatureFlags__EnableBailout: "true"
+  FeatureFlags__EnableBots: "true"

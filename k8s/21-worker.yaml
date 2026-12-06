@@ -46,6 +46,7 @@ metadata:
   name: worker
   namespace: auction
 spec:
+  clusterIP: None
   selector:
     app: worker
   ports:

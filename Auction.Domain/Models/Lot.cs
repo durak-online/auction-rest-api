@@ -26,6 +26,7 @@ public class Lot
 
     public string? LeaseOwner { get; set; }
     public DateTimeOffset? LeaseUntil { get; set; }
+    public int Attempts { get; set; }
 
     // Для оптимистичной блокировки Optimistic Concurrency (отслеживание версии)
     public uint Version { get; set; }

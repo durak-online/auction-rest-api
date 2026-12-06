@@ -27,9 +27,33 @@ http.interceptors.request.use((config) => {
     return config;
 });
 
+let serverClockOffsetMs = 0;
+
+export function syncServerClock(serverTimeStr?: string | null) {
+    if (!serverTimeStr) return;
+    const serverMs = Date.parse(serverTimeStr);
+    if (!Number.isNaN(serverMs)) {
+        serverClockOffsetMs = serverMs - Date.now();
+    }
+}
+
+export function getServerNowMs(): number {
+    return Date.now() + serverClockOffsetMs;
+}
+
 http.interceptors.response.use(
-    (r) => r,
+    (r) => {
+        syncServerClock(
+            (r.headers?.['x-server-time'] as string | undefined) ??
+            (r.headers?.['date'] as string | undefined)
+        );
+        return r;
+    },
     (error) => {
+        syncServerClock(
+            (error.response?.headers?.['x-server-time'] as string | undefined) ??
+            (error.response?.headers?.['date'] as string | undefined)
+        );
         const originalRequestUrl = error.config?.url || '';
 
         if (error.response?.status === 401 && !originalRequestUrl.includes('/auth/login')) {
@@ -41,9 +65,12 @@ http.interceptors.response.use(
             return Promise.reject(new Error('Cессия недействительна. Пожалуйста, авторизуйтесь или зарегистрируйтесь'));
         }
 
+        const data = error.response?.data;
         const message =
-            error.response?.data?.title ??
-            error.response?.data ??
+            (typeof data === 'string' ? data : null) ??
+            data?.detail ??
+            data?.title ??
+            (data?.errors ? Object.values(data.errors).flat().join(', ') : null) ??
             error.message ??
             'Неизвестная ошибка сервера';
 

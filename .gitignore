@@ -37,6 +37,7 @@ bld/
 [Ll]og/
 [Ll]ogs/
 TestResults/
+**/logs/
 
 .vs/
 .idea/

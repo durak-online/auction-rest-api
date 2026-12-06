@@ -92,15 +92,17 @@ public sealed class EfWalletRepository(
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
     }
 
-    public async Task ApplyBetResultAsync(Guid userId, decimal betAmount, decimal payout, CancellationToken ct)
+    public async Task<bool> ApplyBetResultAsync(Guid userId, decimal betAmount, decimal payout, CancellationToken ct)
     {
         var netChange = payout - betAmount;
 
-        await db.Wallets
-            .Where(w => w.UserId == userId)
+        var rowsAffected = await db.Wallets
+            .Where(w => w.UserId == userId && w.AvailableBalance >= betAmount)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance + netChange)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
+        
+        return rowsAffected > 0;
     }
 
     public async Task WithdrawAsync(Guid userId, decimal amount, CancellationToken ct)
