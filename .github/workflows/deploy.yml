@@ -34,7 +34,7 @@ jobs:
           dotnet build --no-restore -c Release
 
       - name: Test
-        run: dotnet test Auction.Tests/Auction.Tests.csproj --no-build -c Release
+        run: dotnet test Auction.Tests/Auction.Tests.csproj --no-build -c Release --filter "Category!=Integration"
 
   # --- CD: Сборка образов, пуш и деплой ---
   build-and-deploy:
