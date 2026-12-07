@@ -24,7 +24,7 @@ public sealed class EfBidRepository(AuctionDbContext db) : IBidRepository
 
     public async Task<IReadOnlyList<Bid>> GetForLotAsync(Guid lotId, CancellationToken ct) =>
         await db.Bids
-            .Include(b => b.User) 
+            .Include(b => b.User)
             .Where(b => b.LotId == lotId)
             .OrderByDescending(b => b.PlacedAt)
             .ToListAsync(ct);

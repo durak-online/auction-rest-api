@@ -72,7 +72,7 @@ public sealed class EfLotRepository(AuctionDbContext db, IClock clock, ILogger<E
         lot.LeaseUntil = now.Add(ttl);
         lot.Attempts++;
         lot.LastUpdated = now;
-        
+
         try
         {
             await db.SaveChangesAsync(ct);

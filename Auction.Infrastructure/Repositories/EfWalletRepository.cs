@@ -101,7 +101,7 @@ public sealed class EfWalletRepository(
             .ExecuteUpdateAsync(s => s
                 .SetProperty(w => w.AvailableBalance, w => w.AvailableBalance + netChange)
                 .SetProperty(w => w.LastUpdated, clock.UtcNow), ct);
-        
+
         return rowsAffected > 0;
     }
 

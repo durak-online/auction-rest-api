@@ -9,7 +9,7 @@ public class BidPlacedBotConsumer(BotStateStore store)
     public Task Consume(ConsumeContext<BidPlacedEvent> context)
     {
         var evt = context.Message;
-        
+
         foreach (var state in store.GetAll())
         {
             if (state.ActiveLots.TryGetValue(evt.LotId, out var lot))

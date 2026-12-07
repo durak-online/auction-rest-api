@@ -103,7 +103,7 @@ public sealed class WalletControllerTests
         action.Should().BeOfType<OkResult>();
         walletRepo.Verify(x => x.ApplyBetResultAsync(DefaultUserId, 100m, 200m, Ct), Times.Once);
     }
-    
+
     [Test]
     public async Task ApplyBetResult_InsufficientFunds_ReturnsBadRequest()
     {

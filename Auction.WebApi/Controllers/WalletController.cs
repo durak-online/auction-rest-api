@@ -63,7 +63,7 @@ public sealed class WalletController(
     {
         if (!features.EnableSlotMachine)
             return BadRequest("Функция казино временно отключена");
-        
+
         var userId = GetUserId();
         var applied = await wallets.ApplyBetResultAsync(userId, request.BetAmount, request.Payout, ct);
         if (!applied)
@@ -77,7 +77,7 @@ public sealed class WalletController(
     {
         if (!features.EnableBailout)
             return BadRequest("Спонсорская помощь временно отключена");
-        
+
         var userId = GetUserId();
         // Спонсорская помощь банкротам
         await wallets.DepositAsync(userId, 1000m, ct);

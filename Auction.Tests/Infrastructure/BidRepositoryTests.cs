@@ -25,7 +25,7 @@ public sealed class BidRepositoryTests
 
         db = new AuctionDbContext(options);
         bidRepo = new EfBidRepository(db);
-        
+
         testUser = new User { Id = Guid.NewGuid(), Username = "test_bidder" };
         db.Users.Add(testUser);
         db.SaveChanges();
@@ -41,7 +41,7 @@ public sealed class BidRepositoryTests
     {
         Id = Guid.NewGuid(),
         LotId = lotId,
-        UserId = testUser.Id, 
+        UserId = testUser.Id,
         Amount = amount,
         PlacedAt = placedAt,
     };
@@ -76,7 +76,7 @@ public sealed class BidRepositoryTests
     {
         var lotId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        
+
         await bidRepo.CreateAsync(CreateTestBid(lotId, 1000m, now.AddSeconds(-10)), Ct);
         await bidRepo.CreateAsync(CreateTestBid(lotId, 2000m, now), Ct);
         await bidRepo.CreateAsync(CreateTestBid(lotId, 1500m, now.AddSeconds(-5)), Ct);

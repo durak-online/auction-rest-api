@@ -133,12 +133,12 @@ public sealed class LotsController(
         {
             return BadRequest("Вы не можете делать ставки на свой собственный лот.");
         }
-        
+
         using var activity = AuctionTelemetry.ActivitySource.StartActivity("PlaceBid");
         activity?.SetTag("lot.id", id.ToString());
         activity?.SetTag("bid.amount", request.Amount);
         activity?.SetTag("user.id", userId.ToString());
-        
+
         var isAlreadyLeader = lot.LeaderUserId == userId;
         var oldLeaderId = lot.LeaderUserId;
         var oldPrice = lot.CurrentPrice;
@@ -234,10 +234,10 @@ public sealed class LotsController(
                 PlacedAt = bid.PlacedAt,
                 Status = (BidStatusContract)bid.Status
             }, ct);
-            
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            
+
             return Ok(mapper.Map<BidResponseDto>(bid));
         }
         catch (DbUpdateConcurrencyException ex)

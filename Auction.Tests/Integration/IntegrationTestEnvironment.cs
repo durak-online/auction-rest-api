@@ -29,7 +29,7 @@ public sealed class IntegrationTestEnvironment : IAsyncDisposable
     public async Task StartAsync()
     {
         await Task.WhenAll(postgres.StartAsync(), rabbitMq.StartAsync());
-        
+
         SetEnv("ConnectionStrings__Postgres", postgres.GetConnectionString());
         SetEnv("RabbitMq__Host", rabbitMq.Hostname);
         SetEnv("RabbitMq__Port", rabbitMq.GetMappedPublicPort(5672).ToString());

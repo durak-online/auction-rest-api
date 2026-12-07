@@ -40,8 +40,8 @@ public class WalletReportGenerator(AuctionDbContext db)
         }
 
         var wonLots = await db.Lots
-            .Where(l => l.LeaderUserId == userId 
-                && l.Status == LotStatus.Finished 
+            .Where(l => l.LeaderUserId == userId
+                && l.Status == LotStatus.Finished
                 && l.EndsAt >= dateFrom && l.EndsAt <= dateTo)
             .Select(l => new { l.EndsAt, l.CurrentPrice, l.Title })
             .AsNoTracking()
@@ -58,7 +58,7 @@ public class WalletReportGenerator(AuctionDbContext db)
         }
 
         var soldLots = await db.Lots
-            .Where(l => l.CreatorUserId == userId 
+            .Where(l => l.CreatorUserId == userId
                 && l.Status == LotStatus.Finished
                 && l.LeaderUser != null
                 && l.EndsAt >= dateFrom && l.EndsAt <= dateTo)

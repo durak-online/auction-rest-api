@@ -13,7 +13,7 @@ public class LotFinishedConsumer(IHubContext<AuctionHub> hubContext, ILogger<Lot
     {
         var message = context.Message;
         logger.LogInformation("LotFinishedConsumer received message for {LotId}", message.LotId);
-        
+
         using var activity = AuctionTelemetry.ActivitySource.StartActivity("SignalR.BroadcastLotFinished");
         activity?.SetTag("lot.id", message.LotId.ToString());
 
@@ -24,7 +24,7 @@ public class LotFinishedConsumer(IHubContext<AuctionHub> hubContext, ILogger<Lot
         // для страницы активных лотов
         await hubContext.Clients.Group("lots")
             .SendAsync("LotFinished", message);
-        
+
         AuctionTelemetry.SignalRMessagesSentTotal.Add(1, new KeyValuePair<string, object?>("event", "LotFinished"));
     }
 }

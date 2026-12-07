@@ -105,7 +105,7 @@ public static class ObservabilityExtensions
                     })
                     .AddPrometheusExporter();
             });
-        
+
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         builder.Services.AddHealthChecks();

@@ -26,12 +26,13 @@ jobs:
           check-latest: false
 
       - name: Restore dependencies
-        run: |
-          dotnet restore
+        run: dotnet restore
 
-      - name: Build
-        run: |
-          dotnet build --no-restore -c Release
+      - name: .NET Lint
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build and Static Analysis
+        run: dotnet build --no-restore -c Release /p:TreatWarningsAsErrors=true
 
       - name: Test
         run: dotnet test Auction.Tests/Auction.Tests.csproj --no-build -c Release --filter "Category!=Integration"

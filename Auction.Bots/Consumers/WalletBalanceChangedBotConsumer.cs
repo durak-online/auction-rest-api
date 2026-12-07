@@ -16,7 +16,7 @@ public class WalletBalanceChangedBotConsumer(BotStateStore store, ILogger<Wallet
             {
                 state.AvailableBalance = evt.AvailableBalance;
                 state.ReservedBalance = evt.ReservedBalance;
-                logger.LogDebug("WalletBalanceChanged: bot {BotId} available = {Available}, reserved = {Reserved}", 
+                logger.LogDebug("WalletBalanceChanged: bot {BotId} available = {Available}, reserved = {Reserved}",
                     state.BotId, evt.AvailableBalance, evt.ReservedBalance);
             }
         }

@@ -24,7 +24,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
-builder.Services.AddSignalR(); 
+builder.Services.AddSignalR();
 
 builder.Services.AddMassTransit(x =>
 {
@@ -33,7 +33,7 @@ builder.Services.AddMassTransit(x =>
         o.UsePostgres();
         o.UseBusOutbox();
     });
-    
+
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitPort = builder.Configuration.GetValue<ushort?>("RabbitMq:Port") ?? 5672; //для testcontainers
@@ -42,7 +42,7 @@ builder.Services.AddMassTransit(x =>
             h.Username(builder.Configuration["RabbitMq:User"]!);
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
-        
+
         cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
         cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);
 
@@ -204,7 +204,7 @@ using (var scope = app.Services.CreateScope())
         if (admin == null)
         {
             var adminId = Guid.NewGuid();
-            
+
             db.Users.Add(new User
             {
                 Id = adminId,
@@ -213,7 +213,7 @@ using (var scope = app.Services.CreateScope())
                 Role = Role.Admin
             });
             db.Wallets.Add(new Wallet { UserId = adminId, AvailableBalance = 1000000m });
-            
+
             app.Logger.LogInformation("Аккаунт администратора не найден и будет создан");
         }
         else

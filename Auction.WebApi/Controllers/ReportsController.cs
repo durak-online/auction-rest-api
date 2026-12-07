@@ -62,10 +62,10 @@ public class ReportsController(
             return Unauthorized();
 
         var report = await db.WalletReports.FindAsync([id], ct);
-        if (report == null) 
+        if (report == null)
             return NotFound();
 
-        if (report.UserId != userId) 
+        if (report.UserId != userId)
             return Forbid("This isn't your report");
 
         return Ok(mapper.Map<WalletReportResponseDto>(report));

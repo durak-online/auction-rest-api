@@ -6,6 +6,6 @@ public class User
     public string Username { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
-    public Role Role { get; set; } = Role.User; 
+    public Role Role { get; set; } = Role.User;
     public bool IsBanned { get; set; } = false;
 }

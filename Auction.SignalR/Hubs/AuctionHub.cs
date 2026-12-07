@@ -57,7 +57,7 @@ public class AuctionHub : Hub
         var currentUserId = GetCurrentUserId();
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user-{currentUserId}");
     }
-    
+
     private string GetCurrentUserId()
     {
         var id = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)

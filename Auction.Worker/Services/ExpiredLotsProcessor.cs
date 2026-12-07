@@ -39,8 +39,8 @@ public sealed class ExpiredLotsProcessor(
         AuctionTelemetry.SetPendingExpiredLots(candidates.Count);
 
         var activeCount = await db.Lots.CountAsync(l => l.Status == LotStatus.Active, ct);
-        AuctionTelemetry.SetActiveLots(activeCount); 
-        
+        AuctionTelemetry.SetActiveLots(activeCount);
+
         if (candidates.Count == 0)
             return 0;
 
@@ -50,10 +50,10 @@ public sealed class ExpiredLotsProcessor(
         {
             if (ct.IsCancellationRequested)
                 break;
-            
+
             var sw = Stopwatch.StartNew();
             var lotCorrelationId = candidate.Id.ToString("N");
-            
+
             using var activity = AuctionTelemetry.ActivitySource.StartActivity("ProcessExpiredLot", ActivityKind.Internal);
             activity?.SetTag("lot.id", candidate.Id.ToString());
             activity?.SetTag("worker.owner", owner);
@@ -130,7 +130,7 @@ public sealed class ExpiredLotsProcessor(
                     FinalPrice = candidate.CurrentPrice,
                     FinishedAt = DateTimeOffset.UtcNow
                 }, ct);
-                
+
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
@@ -151,7 +151,7 @@ public sealed class ExpiredLotsProcessor(
                 await lots.ReleaseLeaseAsync(candidate.Id, owner, ct);
             }
         }
-        
+
         AuctionTelemetry.SetPendingExpiredLots(Math.Max(0, candidates.Count - finished));
         return finished;
     }

@@ -55,7 +55,7 @@ public class AuthController(
 
         if (user.IsBanned)
             return StatusCode(StatusCodes.Status403Forbidden, "Ваш аккаунт ЗАБЛОКИРОВАН администратором");
-        
+
         return Ok(new AuthResponse(GenerateToken(user), user.Id, user.Username, user.Role.ToString(), user.IsBanned));
     }
 

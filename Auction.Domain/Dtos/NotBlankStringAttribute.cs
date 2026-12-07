@@ -8,7 +8,7 @@ namespace Auction.Domain.Dtos;
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class NotBlankStringAttribute : ValidationAttribute
 {
-    public NotBlankStringAttribute(string errorMessage) 
+    public NotBlankStringAttribute(string errorMessage)
     {
         ErrorMessage = errorMessage;
     }

@@ -78,7 +78,7 @@ public sealed class UserRepositoryTests
         var result = await userRepo.GetByUsernameAsync("unknown", Ct);
         result.Should().BeNull();
     }
-    
+
     [Test]
     public async Task GetAllAsync_ReturnsAllUsersOrderedByDateDesc()
     {
@@ -89,9 +89,9 @@ public sealed class UserRepositoryTests
         await userRepo.CreateAsync(user2, Ct);
 
         var users = await userRepo.GetAllAsync(Ct);
-        
+
         users.Should().HaveCount(2);
-        users[0].Id.Should().Be(user2.Id); 
+        users[0].Id.Should().Be(user2.Id);
         users[1].Id.Should().Be(user1.Id);
     }
 }

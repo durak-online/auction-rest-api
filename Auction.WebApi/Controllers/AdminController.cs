@@ -16,7 +16,7 @@ namespace Auction.WebApi.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = nameof(Role.Admin))] 
+[Authorize(Roles = nameof(Role.Admin))]
 public class AdminController(
     IUserRepository users,
     ILotRepository lots,
@@ -28,7 +28,7 @@ public class AdminController(
     IOptions<FeatureFlagsOptions>? featureFlags = null) : ControllerBase
 {
     private readonly FeatureFlagsOptions features = featureFlags?.Value ?? new FeatureFlagsOptions();
-    
+
     [HttpGet("users")]
     public async Task<ActionResult<IReadOnlyList<UserResponseDto>>> GetUsers(CancellationToken ct)
     {
@@ -114,7 +114,7 @@ public class AdminController(
     {
         if (!features.EnableBots)
             return BadRequest("Запуск ботов отключён через feature flag (FeatureFlags:EnableBots)");
-        
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await publishEndpoint.Publish(new StartBotsCommand(count), ct);
         await db.SaveChangesAsync(ct);
