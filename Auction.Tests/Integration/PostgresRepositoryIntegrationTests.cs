@@ -16,8 +16,7 @@ public sealed class PostgresRepositoryIntegrationTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        postgres = new PostgreSqlBuilder()
-            .WithImage("postgres:18-alpine")
+        postgres = new PostgreSqlBuilder("postgres:18-alpine")
             .Build();
         await postgres.StartAsync();
 

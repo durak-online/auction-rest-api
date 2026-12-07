@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Элементы решения/">
+    <File Path="Directory.Packages.props" />
+  </Folder>
   <Project Path="Auction.Bots/Auction.Bots.csproj" Id="0bcdbd27-d014-43dd-b947-c3d9b2e0137d" />
   <Project Path="Auction.Contracts/Auction.Contracts.csproj" Id="70b8f853-0d48-40fb-88ee-02a297e74aa0" />
   <Project Path="Auction.Domain/Auction.Domain.csproj" />

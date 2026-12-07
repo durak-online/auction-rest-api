@@ -10,12 +10,10 @@ namespace Auction.Tests.Integration;
 
 public sealed class IntegrationTestEnvironment : IAsyncDisposable
 {
-    private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:18-alpine")
+    private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:18-alpine")
         .Build();
 
-    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder()
-        .WithImage("rabbitmq:3-management-alpine")
+    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:3-management-alpine")
         .WithUsername("guest")
         .WithPassword("guest")
         .Build();
