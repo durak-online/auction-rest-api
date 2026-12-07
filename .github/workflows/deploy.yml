@@ -76,20 +76,16 @@ jobs:
 
       - name: Set up Kubeconfig
         run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.KUBECONFIG }}" > ~/.kube/config
+          $kubeDir = "$env:USERPROFILE\.kube"
+          if (!(Test-Path $kubeDir)) { 
+              New-Item -ItemType Directory -Path $kubeDir | Out-Null 
+          }
+          Set-Content -Path "$kubeDir\config" -Value "${{ secrets.KUBECONFIG }}" -Encoding utf8
           kubectl cluster-info # Проверка соединения
 
       - name: Create Kubernetes Secret from GitHub Secrets
         run: |
-          kubectl create secret generic auction-secrets \
-            --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" \
-            --from-literal=POSTGRES_PASSWORD="${{ secrets.POSTGRES_PASSWORD }}" \
-            --from-literal=GRAFANA_PASSWORD="${{ secrets.GRAFANA_PASSWORD }}" \
-            --from-literal=RabbitMq__Password="${{ secrets.RABBITMQ_PASSWORD }}" \
-            --from-literal=AdminPassword="${{ secrets.ADMIN_PASSWORD }}" \
-            -n auction \
-            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create secret generic auction-secrets --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" --from-literal=POSTGRES_PASSWORD="${{ secrets.POSTGRES_PASSWORD }}" --from-literal=GRAFANA_PASSWORD="${{ secrets.GRAFANA_PASSWORD }}" --from-literal=RabbitMq__Password="${{ secrets.RABBITMQ_PASSWORD }}" --from-literal=AdminPassword="${{ secrets.ADMIN_PASSWORD }}" -n auction --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Deploy to Minikube
         run: |
@@ -101,8 +97,6 @@ jobs:
           kubectl set image deployment/signalr signalr=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }} -n auction
           kubectl set image deployment/bots bots=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }} -n auction
           kubectl set image deployment/ui ui=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }} -n auction
-          
-          
 
       - name: Verify deployment
         run: kubectl rollout status deployment -n auction --timeout=120s
