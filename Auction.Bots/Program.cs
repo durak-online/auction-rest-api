@@ -2,6 +2,8 @@
 using Auction.Bots.Consumers;
 using Auction.Observability;
 using MassTransit;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,7 +51,37 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
+// Синглтон соединения для health чеков
+builder.Services.AddSingleton<RabbitMQ.Client.IConnection>(sp =>
+{
+    var factory = new RabbitMQ.Client.ConnectionFactory
+    {
+        Uri = new Uri($"amqp://{builder.Configuration["RabbitMq:User"]}:{builder.Configuration["RabbitMq:Password"]}@{builder.Configuration["RabbitMq:Host"]}:{builder.Configuration.GetValue<ushort?>("RabbitMq:Port") ?? 5672}"),
+        AutomaticRecoveryEnabled = true
+    };
+    return factory.CreateConnectionAsync().GetAwaiter().GetResult();
+});
+
+var apiUrl = Environment.GetEnvironmentVariable("API_URL") ?? "http://localhost:5000";
+builder.Services.AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
+    .AddUrlGroup(new Uri($"{apiUrl.TrimEnd('/')}/health/ready"),
+        name: "webapi", tags: ["ready", "http"])
+    .AddRabbitMQ(factory: sp => sp.GetRequiredService<RabbitMQ.Client.IConnection>(),
+        name: "rabbitmq", tags: ["ready", "messaging"]);
+
 var app = builder.Build();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("live")
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
+
 app.UseAuctionObservability();
 
 app.Logger.LogInformation("Сервис ботов запущен и ожидает команды от администратора...");
