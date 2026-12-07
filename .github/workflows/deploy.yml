@@ -20,7 +20,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/.dotnet
+          DOTNET_INSTALL_DIR: ${{ runner.workspace }}\..\.dotnet
         with:
           dotnet-version: '10.0.x'
           check-latest: false
@@ -46,6 +46,37 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Validate Secrets
+        env:
+          SEC_KUBECONFIG: ${{ secrets.KUBECONFIG }}
+          SEC_JWT: ${{ secrets.JWT_SECRET_KEY }}
+          SEC_PG: ${{ secrets.POSTGRES_PASSWORD }}
+          SEC_GRAFANA: ${{ secrets.GRAFANA_PASSWORD }}
+          SEC_RABBIT: ${{ secrets.RABBITMQ_PASSWORD }}
+          SEC_ADMIN: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          $secrets = @{
+              "KUBECONFIG"         = $env:SEC_KUBECONFIG
+              "JWT_SECRET_KEY"     = $env:SEC_JWT
+              "POSTGRES_PASSWORD"  = $env:SEC_PG
+              "GRAFANA_PASSWORD"   = $env:SEC_GRAFANA
+              "RABBITMQ_PASSWORD"  = $env:SEC_RABBIT
+              "ADMIN_PASSWORD"     = $env:SEC_ADMIN
+          }
+          
+          $missing = @()
+          foreach ($key in $secrets.Keys) {
+              if ([string]::IsNullOrWhiteSpace($secrets[$key])) {
+                  $missing += $key
+              }
+          }
+          
+          if ($missing.Count -gt 0) {
+              Write-Host "::error::Missing GitHub secrets: $($missing -join ', ')"
+              exit 1
+          }
+          Write-Host "All secrets exist."
+
       - name: Checkout code
         uses: actions/checkout@v4
 
@@ -76,11 +107,18 @@ jobs:
 
       - name: Set up Kubeconfig
         run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.KUBECONFIG }}")) {
+              Write-Host "::error::KUBECONFIG secret is empty or not added to repository!"
+              exit 1
+          }
+
           $kubeDir = "$env:USERPROFILE\.kube"
           if (!(Test-Path $kubeDir)) { 
               New-Item -ItemType Directory -Path $kubeDir | Out-Null 
           }
-          Set-Content -Path "$kubeDir\config" -Value "${{ secrets.KUBECONFIG }}" -Encoding utf8
+          
+          [System.IO.File]::WriteAllText("$kubeDir\config", "${{ secrets.KUBECONFIG }}")
+          echo "KUBECONFIG=$kubeDir\config" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           kubectl cluster-info # Проверка соединения
 
       - name: Create Kubernetes Secret from GitHub Secrets
