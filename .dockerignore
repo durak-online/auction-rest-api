@@ -1,24 +1,40 @@
-﻿**/.dockerignore
-**/.env
-**/.git
-**/.gitignore
-**/.project
-**/.settings
-**/.toolstarget
-**/.vs
-**/.vscode
-**/.idea
-**/*.*proj.user
+﻿# Git
+.git
+.gitignore
+
+# IDE
+.vs
+.vscode
+.idea
+
+# .NET Build outputs
+**/bin/
+**/obj/
+**/TestResults/
+**/*.user
 **/*.dbmdl
 **/*.jfm
-**/azds.yaml
-**/bin
-**/charts
-**/docker-compose*
+
+# UI
+**/node_modules/
+**/dist/
+**/npm-debug.log*
+**/.env.local
+
+# Логи и БД
+**/logs/
+**/*.log
+*.db
+
+# Docker & K8s
 **/Dockerfile*
-**/node_modules
-**/npm-debug.log
-**/obj
+**/docker-compose*
+k8s/
+deploy-k8s.ps1
+deploy-k8s.sh
+
+# Секреты и настройки
+**/.env
 **/secrets.dev.yaml
 **/values.dev.yaml
 LICENSE
