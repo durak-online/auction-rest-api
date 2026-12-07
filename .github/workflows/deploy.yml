@@ -93,20 +93,27 @@ jobs:
       - name: Build and push Docker images
         run: |
           # Собираем и пушим образы для всех сервисов с тегом, равным SHA коммита
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }} -f Auction.WebApi/Dockerfile .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-webapi:${{ github.sha }}
+          $ErrorActionPreference = "Stop"
+          
+          $services = @(
+              @{ Name = "webapi"; File = "Auction.WebApi/Dockerfile" },
+              @{ Name = "worker"; File = "Auction.Worker/Dockerfile" },
+              @{ Name = "signalr"; File = "Auction.SignalR/Dockerfile" },
+              @{ Name = "bots"; File = "Auction.Bots/Dockerfile" },
+              @{ Name = "ui"; File = "auction-ui/Dockerfile" }
+          )
 
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }} -f Auction.Worker/Dockerfile .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-worker:${{ github.sha }}
-
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }} -f Auction.SignalR/Dockerfile .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-signalr:${{ github.sha }}
-
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }} -f Auction.Bots/Dockerfile .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-bots:${{ github.sha }}
-
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }} -f auction-ui/Dockerfile .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-ui:${{ github.sha }}
+          foreach ($svc in $services) {
+              $tag = "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-$($svc.Name):${{ github.sha }}"
+              
+              Write-Host "Building $($svc.Name)..." -ForegroundColor Cyan
+              docker build -t $tag -f $svc.File .
+              if ($LASTEXITCODE -ne 0) { throw "Build failed for $($svc.Name)" }
+              
+              Write-Host "Pushing $($svc.Name)..." -ForegroundColor Cyan
+              docker push $tag
+              if ($LASTEXITCODE -ne 0) { throw "Push failed for $($svc.Name)" }
+          }
 
       - name: Set up Kubeconfig
         run: |

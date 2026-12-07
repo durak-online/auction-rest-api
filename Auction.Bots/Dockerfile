@@ -6,6 +6,7 @@ COPY ["Auction.Domain/Auction.Domain.csproj", "Auction.Domain/"]
 COPY ["Auction.Infrastructure/Auction.Infrastructure.csproj", "Auction.Infrastructure/"]
 COPY ["Auction.Contracts/Auction.Contracts.csproj", "Auction.Contracts/"]
 COPY ["Auction.Observability/Auction.Observability.csproj", "Auction.Observability/"]
+COPY ["Directory.Packages.props", "./"]
 
 RUN dotnet restore "Auction.Bots/Auction.Bots.csproj"
 
