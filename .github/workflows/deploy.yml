@@ -134,7 +134,11 @@ jobs:
 
       - name: Set default pull secret for namespace
         run: |
-          kubectl patch serviceaccount default -n auction -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
+          # Создаем JSON-файл с патчем (это обходит проблему с кавычками в PowerShell)
+          $patchJson = '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
+          Set-Content -Path ./patch.json -Value $patchJson -Encoding utf8
+          kubectl patch serviceaccount default -n auction --type=merge --patch-file ./patch.json
+          Remove-Item ./patch.json
 
       - name: Create Kubernetes Secret from GitHub Secrets
         run: |
