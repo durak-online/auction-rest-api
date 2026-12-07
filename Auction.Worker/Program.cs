@@ -51,6 +51,8 @@ builder.Services.AddMassTransit(x =>
             h.Username(builder.Configuration["RabbitMq:User"]!);
             h.Password(builder.Configuration["RabbitMq:Password"]!);
         });
+        
+        cfg.UseDelayedMessageScheduler();
 
         cfg.UsePublishFilter(typeof(CorrelationPublishFilter<>), context);
         cfg.UseConsumeFilter(typeof(CorrelationConsumeFilter<>), context);

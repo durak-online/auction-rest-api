@@ -17,6 +17,7 @@ public sealed class WalletProfile : Profile
         CreateMap<WalletReport, WalletReportResponseDto>()
             .ForCtorParam(nameof(WalletReportResponseDto.Id), o => o.MapFrom(s => s.Id))
             .ForCtorParam(nameof(WalletReportResponseDto.Status), o => o.MapFrom(s => s.Status))
-            .ForCtorParam(nameof(WalletReportResponseDto.Content), o => o.MapFrom(s => s.CsvContent));
+            .ForCtorParam(nameof(WalletReportResponseDto.Content), o => o.MapFrom(s => s.CsvContent))
+            .ForCtorParam(nameof(WalletReportResponseDto.ErrorMessage), o => o.MapFrom(s => s.ErrorMessage));
     }
 }
