@@ -128,6 +128,14 @@ jobs:
         run: |
           kubectl create namespace auction --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Create GHCR Pull Secret
+        run: |
+          kubectl create secret docker-registry ghcr-pull-secret --docker-server=ghcr.io --docker-username=${{ github.actor }} --docker-password=${{ secrets.GHCR_TOKEN }} --docker-email=${{ github.actor }}@users.noreply.github.com -n auction --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Set default pull secret for namespace
+        run: |
+          kubectl patch serviceaccount default -n auction -p '{"imagePullSecrets": [{"name": "ghcr-pull-secret"}]}'
+
       - name: Create Kubernetes Secret from GitHub Secrets
         run: |
           kubectl create secret generic auction-secrets --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" --from-literal=POSTGRES_PASSWORD="${{ secrets.POSTGRES_PASSWORD }}" --from-literal=GRAFANA_PASSWORD="${{ secrets.GRAFANA_PASSWORD }}" --from-literal=RabbitMq__Password="${{ secrets.RABBITMQ_PASSWORD }}" --from-literal=AdminPassword="${{ secrets.ADMIN_PASSWORD }}" -n auction --dry-run=client -o yaml | kubectl apply -f -
